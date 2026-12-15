@@ -27,7 +27,7 @@ GLASS_W = 100.0          # glass, short side
 GLASS_L = 165.0          # glass, long side
 HOLE_W = 115.0           # mounting holes, across the short side
 HOLE_L = 155.0           # mounting holes, along the long side
-GLASS_ABOVE_EARS = 5.0   # how far the glass face stands above the mounting ears (MEASURE THIS)
+GLASS_ABOVE_EARS = 10.0  # how far the glass face stands above the mounting ears (measured)
 GLASS_FIT = 0.6          # clearance added to the window, each way
 
 # buttons
