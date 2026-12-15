@@ -211,7 +211,7 @@ def saucer_panic():
         },
         "text": {}, "features": {}, "sfx": {}, "voice": {},
     }
-    out = {"json": A("table.json"), "dir": A("art"), "raw_dir": A("art"),
+    out = {"json": A("table.json"), "dir": A("art"), "raw_dir": A("art", "raw"),
            "lane_strip": (8, 10, 24, 225), "chevron": (255, 190, 40, 200)}
     return t, out
 

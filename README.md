@@ -45,7 +45,7 @@ cd ~/saucer-panic
 bash pi/install.sh
 ```
 
-The script downloads Godot for ARM, imports the assets, creates `pi/run.sh` and makes the
+The script downloads Godot for ARM, creates `pi/run.sh` and makes the
 game start when the Pi boots to the desktop.
 
 **Screen.** Leave the desktop in its normal landscape mode. On the Pi the game turns itself

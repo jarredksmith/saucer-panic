@@ -2,3 +2,4 @@
 tools/out/
 *.tmp
 export/
+pi/run.sh
