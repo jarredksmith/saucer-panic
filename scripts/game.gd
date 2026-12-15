@@ -2,6 +2,9 @@ class_name Game
 extends Node
 ## Rules, scoring and game flow for Saucer Panic.
 
+signal table_change(dirn: int)
+signal view_change
+
 enum { ATTRACT, PLAY, BONUS, OVER, SETUP }
 
 const BALLS_PER_GAME := 3
@@ -68,26 +71,68 @@ var any_hold := 0.0
 var joy_down := 0
 var bot_press := [0.0, 0.0]
 
+var table_id := "saucer"
+var text: Dictionary = {}
+var features: Dictionary = {}
+var voice: AudioStreamPlayer
+var voice_lines := {}
+var voice_cool := {}
+var tele_ball: PinPhysics.Ball = null
+var tele_time := 0.0
+var mover_path: Array[Vector2] = []
+var mover_i := 0
+var mover_speed := 0.0
+var mover_cool := 0.0
+var one_ramp := false
+
 
 func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	table = t
 	phys = p
 	view = v
 	hud = h
+	table_id = t.get("id", "saucer")
+	text = t.get("text", {})
+	features = t.get("features", {})
+	one_ramp = t["ramps"].size() == 1
+	var th: Dictionary = t.get("theme", {})
+	var adir: String = th.get("audio_dir", "")
+	var swap: Dictionary = t.get("sfx", {})
 	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
-			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus"]:
+			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus",
+			"glitch", "growl", "powerdown"]:
+		var path := "res://assets/sfx/%s.wav" % n
+		if adir != "" and ResourceLoader.exists(adir + String(swap.get(n, n)) + ".mp3"):
+			path = adir + String(swap.get(n, n)) + ".mp3"
+		if not ResourceLoader.exists(path):
+			continue
 		var pl := AudioStreamPlayer.new()
-		pl.stream = load("res://assets/sfx/%s.wav" % n)
+		pl.stream = load(path)
 		pl.volume_db = -4.0
 		add_child(pl)
 		sfx[n] = pl
+	voice = AudioStreamPlayer.new()
+	voice.volume_db = 0.0
+	add_child(voice)
+	var vmap: Dictionary = t.get("voice", {})
+	for k in vmap:
+		var vp := adir + String(vmap[k]) + ".mp3"
+		if ResourceLoader.exists(vp):
+			voice_lines[k] = load(vp)
 	music = AudioStreamPlayer.new()
-	var ms = load("res://assets/music/theme.mp3")
+	var ms = load(String(th.get("music", "res://assets/music/theme.mp3")))
 	if ms is AudioStreamMP3:
 		ms.loop = true
 	music.stream = ms
 	music.volume_db = -14.0
 	add_child(music)
+	var mv = features.get("mover", null)
+	if mv is Dictionary:
+		for q in mv["path"]:
+			mover_path.append(Vector2(q[0], q[1]))
+		mover_speed = float(mv["speed"])
+		phys.mov_p.append(mover_path[0])
+		phys.mov_r.append(float(mv["r"]))
 	_load_save()
 	_enter_attract()
 
@@ -97,12 +142,35 @@ func play(n: String) -> void:
 		sfx[n].play()
 
 
+func say(key: String, cooldown := 0.0) -> void:
+	## Plays a voice line if the table has one for this moment.
+	if bot or not voice_lines.has(key):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < float(voice_cool.get(key, 0.0)):
+		return
+	voice_cool[key] = now + cooldown
+	voice.stream = voice_lines[key]
+	voice.play()
+
+
+func tx(key: String, fallback: String) -> String:
+	return String(text.get(key, fallback))
+
+
+func tx2(key: String, top: String, bottom: String) -> Array:
+	var v = text.get(key, null)
+	if v is Array and v.size() >= 2:
+		return [String(v[0]), String(v[1])]
+	return [top, bottom]
+
+
 # ------------------------------------------------------------------ save data
 func _load_save() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) != OK:
 		return
-	high_score = int(cf.get_value("scores", "high", 0))
+	high_score = int(cf.get_value("scores", "high_" + table_id, cf.get_value("scores", "high", 0) if table_id == "saucer" else 0))
 	var m = cf.get_value("input", "map", {})
 	if m is Dictionary and not m.is_empty():
 		setup_map = m
@@ -112,7 +180,7 @@ func _load_save() -> void:
 func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
-	cf.set_value("scores", "high", high_score)
+	cf.set_value("scores", "high_" + table_id, high_score)
 	cf.set_value("input", "map", setup_map)
 	cf.save(SAVE_PATH)
 
@@ -147,6 +215,7 @@ func _enter_attract() -> void:
 	state = ATTRACT
 	state_time = 0.0
 	hud.show_attract(true, high_score, last_score)
+	view.set_blackout(false)
 	hud.show_setup(false)
 	for b in phys.balls.duplicate():
 		phys.remove_ball(b)
@@ -178,7 +247,11 @@ func start_game() -> void:
 	_reset_drops()
 	view.saucer_reset()
 	hud.show_attract(false)
-	hud.message("SAUCER PANIC", "DEFEND THE EARTH", 2.0)
+	var intro := tx2("intro", "SAUCER PANIC", "DEFEND THE EARTH")
+	hud.message(intro[0], intro[1], 2.0)
+	say("start")
+	tele_ball = null
+	view.set_blackout(false)
 	music.volume_db = -14.0
 	if not music.playing and music.stream:
 		music.play()
@@ -213,6 +286,7 @@ func _serve(auto: bool) -> void:
 
 
 func _end_ball() -> void:
+	view.set_blackout(false)
 	state = BONUS
 	state_time = 0.0
 	x2_time = 0.0
@@ -239,6 +313,8 @@ func _after_bonus() -> void:
 			play("extra")
 		else:
 			hud.message("GAME OVER", Hud.commas(score), 4.5)
+		say("gameover")
+		view.set_blackout(false)
 		_save()
 	else:
 		_start_ball()
@@ -277,6 +353,8 @@ func tick(dt: float) -> void:
 				start_game()
 		PLAY:
 			_play_tick(dt)
+			if Input.is_action_just_pressed("start") and not bot:
+				view_change.emit()
 		BONUS:
 			if state_time > 2.7:
 				_after_bonus()
@@ -304,9 +382,13 @@ func _read_input(dt: float) -> void:
 	if fl and not phys.flippers[0].pressed and phys.flippers_enabled:
 		play("flipper")
 		_rotate_lanes(-1)
+		if state == ATTRACT and not bot:
+			table_change.emit(-1)
 	if fr and not phys.flippers[1].pressed and phys.flippers_enabled:
 		play("flipper")
 		_rotate_lanes(1)
+		if state == ATTRACT and not bot:
+			table_change.emit(1)
 	phys.flippers[0].pressed = fl
 	phys.flippers[1].pressed = fr
 	if joy_down > 0 and state == ATTRACT:
@@ -341,6 +423,7 @@ func _read_input(dt: float) -> void:
 				ball_save = 0.0
 				hud.message("TILT", "", 3.0)
 				play("tilt")
+				say("tilt")
 	tilt_meter = maxf(0.0, tilt_meter - dt * 0.7)
 
 
@@ -379,6 +462,26 @@ func _play_tick(dt: float) -> void:
 			spin_left -= 1
 			add(500)
 			play("spinner")
+	# lights-out ends with the 2X timer
+	if x2_time <= 0.0 and view.blackout:
+		view.set_blackout(false)
+	# a ball in transit through a noclip hole
+	if tele_ball != null:
+		tele_time -= dt
+		if tele_time <= 0.0:
+			var nc: Dictionary = features["noclip"]
+			if phys.balls.has(tele_ball):
+				phys.release(tele_ball, Vector2(nc["exit"][0], nc["exit"][1]),
+					Vector2(randf_range(-1.0, 1.0) * float(nc["vel"][0]), float(nc["vel"][1])))
+			tele_ball = null
+	# the wandering figure
+	if mover_path.size() > 1:
+		mover_cool = maxf(0.0, mover_cool - dt)
+		var target: Vector2 = mover_path[mover_i]
+		var sp := mover_speed * (2.2 if x2_time > 0.0 else 1.0) * (1.6 if multiball else 1.0)
+		phys.mov_p[0] = phys.mov_p[0].move_toward(target, sp * dt)
+		if phys.mov_p[0].distance_to(target) < 0.05:
+			mover_i = (mover_i + 1) % mover_path.size()
 	# ball held in the saucer scoop
 	if held != null:
 		hold_time -= dt
@@ -418,6 +521,15 @@ func _handle(ev: Array) -> void:
 			_ramp_made(id)
 		"drain":
 			_drain(ball)
+		"mover":
+			if mover_cool <= 0.0:
+				mover_cool = 0.6
+				var mvv := 15000 * (3 if x2_time > 0.0 else 1)
+				add(mvv)
+				hud.message(tx("mover", "TARGET HIT"), Hud.commas(mvv), 1.2)
+				play("growl")
+				say("mover", 14.0)
+				view.mover_hit()
 		"knock":
 			pass
 
@@ -433,7 +545,8 @@ func _drop_hit(i: int) -> void:
 	play("drop")
 	if drops[0] and drops[1] and drops[2]:
 		add(25000)
-		hud.message("SHIELD DOWN", "HIT THE SAUCER", 1.8)
+		var sd := tx2("shield_down", "SHIELD DOWN", "HIT THE SAUCER")
+		hud.message(sd[0], sd[1], 1.8)
 		view.flash()
 
 
@@ -462,9 +575,15 @@ func _stand_hit(side: String) -> void:
 	if stands["l"] and stands["r"]:
 		stands = {"l": false, "r": false}
 		x2_time = 25.0
-		hud.message("2X SCORING", "25 SECONDS", 1.8)
-		play("jackpot")
-		view.flash()
+		var xm := tx2("x2", "2X SCORING", "25 SECONDS")
+		hud.message(xm[0], xm[1], 1.8)
+		if features.get("lights_out", false):
+			view.set_blackout(true)
+			play("powerdown")
+		else:
+			play("jackpot")
+			view.flash()
+		say("x2")
 
 
 func _rotate_lanes(dirn: int) -> void:
@@ -514,6 +633,18 @@ func _sensor(id: String, speed: float, ball: PinPhysics.Ball) -> void:
 		view.spin(speed * 0.7 * (-1.0 if ball.vel.y < 0.0 else 1.0))
 	elif id == "scoop":
 		_scoop(ball)
+	elif id == "noclip" and features.has("noclip") and tele_ball == null and state == PLAY:
+		phys.hold(ball, ball.pos)
+		ball.height = -3.0
+		tele_ball = ball
+		tele_time = 0.9
+		add(10000)
+		var nm := tx2("noclip", "TELEPORT", "10,000")
+		hud.message(nm[0], nm[1], 1.4)
+		play("glitch")
+		say("noclip", 20.0)
+		view.flash_lamp("noclip", 1.0)
+		_earth()
 
 
 func _earth() -> void:
@@ -525,17 +656,19 @@ func _earth() -> void:
 		if not extra_awarded:
 			extra_awarded = true
 			extra_balls += 1
-			hud.message("EXTRA BALL", "EARTH DEFENDED", 2.2)
+			var lm := tx2("letters_done", "EXTRA BALL", "EARTH DEFENDED")
+			hud.message(lm[0], lm[1], 2.2)
 			play("extra")
+			say("extra")
 		else:
 			add(100000)
-			hud.message("EARTH DEFENDED", "100,000", 2.0)
+			hud.message(tx("letters_again", "EARTH DEFENDED"), "100,000", 2.0)
 			play("jackpot")
 
 
 func _ramp_made(side: String) -> void:
 	ramps_ball += 1
-	if combo_time > 0.0 and combo_side != side:
+	if combo_time > 0.0 and (combo_side != side or one_ramp):
 		combo_n += 1
 	else:
 		combo_n = 1
@@ -547,11 +680,12 @@ func _ramp_made(side: String) -> void:
 		add(jp)
 		hud.message("JACKPOT", Hud.commas(jp), 1.6)
 		play("jackpot")
+		say("jackpot", 4.0)
 		view.flash()
 	else:
 		var v := 10000 * combo_n
 		add(v)
-		hud.message("ROCKET RAMP" if combo_n == 1 else "%dX COMBO" % combo_n, Hud.commas(v), 1.3)
+		hud.message(tx("ramp", "ROCKET RAMP") if combo_n == 1 else "%dX COMBO" % combo_n, Hud.commas(v), 1.3)
 		play("target")
 	_earth()
 
@@ -585,12 +719,13 @@ func _scoop(ball: PinPhysics.Ball) -> void:
 		start_mb_on_release = true
 		view.saucer_destroy()
 		play("explode")
-		hud.message("SAUCER DESTROYED", Hud.commas(v), 2.4)
+		hud.message(tx("destroyed", "SAUCER DESTROYED"), Hud.commas(v), 2.4)
 	else:
 		hold_time = 1.5
 		view.saucer_hit()
 		play("saucer_hit")
-		hud.message("DIRECT HIT", Hud.commas(v), 1.5)
+		hud.message(tx("hit", "DIRECT HIT"), Hud.commas(v), 1.5)
+		say("hit", 3.0)
 
 
 func _release_held() -> void:
@@ -606,8 +741,10 @@ func _release_held() -> void:
 		ball_save = 14.0
 		_serve(true)
 		_serve(true)
-		hud.message("MULTIBALL", "RAMPS SCORE JACKPOTS", 2.4)
+		var mm := tx2("multiball", "MULTIBALL", "RAMPS SCORE JACKPOTS")
+		hud.message(mm[0], mm[1], 2.4)
 		play("multiball")
+		say("multiball")
 		view.flash()
 
 
@@ -619,6 +756,7 @@ func _drain(ball: PinPhysics.Ball) -> void:
 	if ball_save > 0.0 and not tilted:
 		_serve(true)
 		hud.message("BALL SAVED", "", 1.3)
+		say("saved", 2.0)
 		return
 	var left := phys.balls.size() + pending
 	if multiball and left <= 1:
@@ -626,7 +764,7 @@ func _drain(ball: PinPhysics.Ball) -> void:
 		wave += 1
 		saucer_hp = 3
 		view.saucer_reset()
-		hud.message("WAVE %d INCOMING" % wave, "", 2.0)
+		hud.message(tx("wave", "WAVE %d INCOMING") % wave, "", 2.0)
 	if left == 0:
 		_end_ball()
 
@@ -660,6 +798,7 @@ func _update_lamps() -> void:
 			rm = 2
 		view.set_lamp("ramp_" + s, rm)
 		view.set_lamp("orbit_" + s, 1)
+		view.set_lamp("noclip", 2)
 		view.set_lamp("inlane_" + s, 0)
 		view.set_lamp("outlane_" + s, 0)
 	view.set_lamp("extra", 1 if extra_balls > 0 else 0)

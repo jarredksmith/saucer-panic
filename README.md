@@ -1,14 +1,20 @@
-# Saucer Panic
+# Saucer Panic and The Backrooms
 
-An original 3D digital pinball table built for a tabletop cabinet: Raspberry Pi 4 Model B,
-a 7" 1024x600 display mounted in portrait, arcade buttons and a zero-delay USB encoder.
-The theme is a 1950s B-movie alien invasion in the style of 1990s pinball machines.
+Two original 3D digital pinball tables built for a tabletop cabinet: Raspberry Pi 4 Model B,
+a 7" display mounted in portrait, arcade buttons and a zero-delay USB encoder.
 
-![Gameplay](docs/screenshot.png)
+| Saucer Panic | The Backrooms | Lights out |
+|---|---|---|
+| ![Saucer Panic](docs/screenshot.png) | ![The Backrooms](docs/backrooms.png) | ![Lights out](docs/backrooms_lights_out.png) |
 
-Made with Godot 4 (Compatibility renderer; tested on 4.4.1 and 4.8). The playfield and backglass art, the 3D saucer
-and pop bumper models, the slingshot, corner and apron art, the reflection map that the chrome
-parts mirror, and the music were generated with Higgsfield. Everything else is code.
+Made with Godot 4 (Compatibility renderer; tested on 4.4.1 and 4.8). The art, the 3D saucer and
+bumper models, the reflection maps the chrome parts mirror, the music, and the Backrooms sound
+effects and voice lines were generated with Higgsfield and ElevenLabs. Everything else is code.
+
+**Choosing a table.** On the title screen the flippers flip through the tables and Start begins.
+
+**Camera views.** During a game, press Start (or V) to cycle three views: classic tilt, straight
+top-down with the whole table in view, and a low player's-eye view. The choice is saved.
 
 ## Play it on a desktop
 
@@ -23,6 +29,8 @@ parts mirror, and the music were generated with Higgsfield. Everything else is c
 | Start         | 1, S                     |
 | Nudge         | X (left), . (right)      |
 | Button setup  | M on the title screen    |
+| Change table  | Flippers on the title screen (or T) |
+| Change view   | Start during a game (or V) |
 | Rotate screen | R                        |
 | Fullscreen    | F11                      |
 | Quit          | Esc                      |
@@ -56,7 +64,7 @@ nudge right. Wait 10 seconds to skip one you did not wire.
 On the Pi the game stretches itself to cover the whole signal (`fill=true`), which comes out
 the right shape on such a panel. Set `fill=false` if your picture looks stretched instead.
 
-## Rules
+## Rules: Saucer Panic
 
 - **Saucer.** Knock down the green shield targets, then shoot the scoop under the saucer for
   a Direct Hit. Clearing all three targets first doubles the hit. Three hits destroy the
@@ -71,16 +79,32 @@ the right shape on such a panel. Set `fill=false` if your picture looks stretche
 - **Orbits and spinner.** The left orbit runs through the spinner.
 - Ball save runs for 12 seconds after each launch. Three nudges in a row will tilt.
 
+## Rules: The Backrooms
+
+- **Exit.** Three doors guard the exit on the right. Knock doors down and shoot the exit to
+  escape a level. The third escape starts **Multiball**, and you come back a level deeper.
+- **Noclip.** The hole in the middle drops the ball out of reality and back in through the
+  top lanes. Each noclip lights a letter.
+- **It.** A shadow wanders the middle of the table. Hitting it scores 15,000 and throws the
+  ball. It moves faster in the dark and during multiball.
+- **Lights out.** Hit both light switches (the OFF targets) and the table goes dark for 25
+  seconds: only the lamps and a glow around the ball remain, scoring is doubled, and the
+  shadow is worth triple.
+- **Vent.** The left ramp crawls back to the left flipper. Repeat it within 6 seconds for combos.
+- **A-L-O-N-E.** Ramps, orbits and noclips light letters. Spell it for an Extra Ball.
+- **R-U-N lanes**, ball save and tilt work as on Saucer Panic.
+
 ## How it is built
 
-- `tools/build_table.py` defines the table layout and writes `assets/table.json`, the
-  playfield texture with its printed inserts, and the sound effects. Physics, 3D geometry
+- `tools/build_table.py` defines each table's layout and writes its `table.json`, the
+  playfield texture with its printed inserts, and the shared sound effects. A new table is a
+  new function there plus a folder of art under `assets/tables/`. Physics, 3D geometry
   and artwork all come from that one layout, so they always line up. Run it again after
   changing the layout or swapping the art.
 - `scripts/physics.gd` is a purpose-built pinball solver that runs at 480 steps a second.
 - `scripts/table_view.gd` builds the 3D table. `scripts/game.gd` holds the rules.
-- Developer checks: `godot --headless --path . -- --sim=600` plays ten minutes with a bot
-  and prints a report, and `-- --shots` lists what each flipper can reach.
+- Developer checks: `godot --headless --path . -- --table=1 --sim=600` plays ten minutes
+  with a bot and prints a report, and `-- --shots` lists what each flipper can reach.
 
 ## Credits
 

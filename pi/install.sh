@@ -23,6 +23,12 @@ echo "Importing game assets (first time takes a minute)..."
 
 cat > "$REPO/pi/run.sh" <<RUN
 #!/bin/bash
+# Re-import the game files whenever the repo has changed (for example after "git pull").
+NOW="\$(git -C "$REPO" rev-parse HEAD 2>/dev/null)"
+if [ "\$NOW" != "\$(cat "$REPO/.godot/imported_at" 2>/dev/null)" ]; then
+  "$BIN" --headless --path "$REPO" --import >/dev/null 2>&1
+  echo "\$NOW" > "$REPO/.godot/imported_at"
+fi
 exec "$BIN" --path "$REPO" "\$@"
 RUN
 chmod +x "$REPO/pi/run.sh"

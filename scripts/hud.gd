@@ -21,6 +21,7 @@ var last_lbl: Label
 var setup: Control
 var setup_lbl: Label
 var clock := 0.0
+var pick_lbl: Label
 
 
 func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -37,7 +38,15 @@ func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align 
 	return l
 
 
-func build() -> void:
+func build(table: Dictionary = {}) -> void:
+	var th: Dictionary = table.get("theme", {})
+	var title: Array = table.get("title", ["SAUCER", "PANIC!"])
+	var tcol := Color(1.0, 0.88, 0.2)
+	var tout := Color(0.75, 0.08, 0.05)
+	if th.has("title_color"):
+		tcol = Color(th["title_color"][0], th["title_color"][1], th["title_color"][2])
+	if th.has("title_outline"):
+		tout = Color(th["title_outline"][0], th["title_outline"][1], th["title_outline"][2])
 	dmd_font = load("res://assets/fonts/PressStart2P.ttf")
 	title_font = load("res://assets/fonts/Bungee.ttf")
 
@@ -71,7 +80,7 @@ func build() -> void:
 	attract.size = Vector2(W, H)
 	add_child(attract)
 	var bg := TextureRect.new()
-	bg.texture = load("res://assets/art/backglass.jpg")
+	bg.texture = load(String(th.get("backglass", "res://assets/art/backglass.jpg")))
 	bg.size = Vector2(W, H)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	attract.add_child(bg)
@@ -79,19 +88,22 @@ func build() -> void:
 	shade.color = Color(0, 0, 0, 0.25)
 	shade.size = Vector2(W, H)
 	attract.add_child(shade)
-	for line in [["SAUCER", 110, 84], ["PANIC!", 200, 96]]:
-		var t := _label(attract, title_font, line[2], Color(1.0, 0.88, 0.2), Rect2(0, line[1], W, 110))
-		t.text = line[0]
-		t.add_theme_color_override("font_outline_color", Color(0.75, 0.08, 0.05))
+	var ty := 110
+	for word in title:
+		var size := mini(96, int(540.0 / (maxi(String(word).length(), 1) * 0.74)))
+		var t := _label(attract, title_font, size, tcol, Rect2(0, ty, W, 110))
+		t.text = String(word)
+		t.add_theme_color_override("font_outline_color", tout)
 		t.add_theme_constant_override("outline_size", 22)
 		t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		t.add_theme_constant_override("shadow_offset_x", 6)
 		t.add_theme_constant_override("shadow_offset_y", 8)
 		t.clip_text = false
+		ty += 92
 	var plate := ColorRect.new()
 	plate.color = Color(0, 0, 0, 0.72)
-	plate.position = Vector2(40, 800)
-	plate.size = Vector2(W - 80, 190)
+	plate.position = Vector2(40, 770)
+	plate.size = Vector2(W - 80, 226)
 	attract.add_child(plate)
 	press_lbl = _label(attract, dmd_font, 22, AMBER, Rect2(40, 812, W - 80, 44))
 	press_lbl.text = "PRESS START"
@@ -99,6 +111,7 @@ func build() -> void:
 	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 900, W - 80, 26))
 	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
 	hint.text = "HOLD ANY BUTTON 3 SEC (OR PRESS M)\nTO SET UP YOUR BUTTONS"
+	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 778, W - 80, 28))
 
 	# button setup screen
 	setup = Control.new()
@@ -134,6 +147,10 @@ func message(top: String, bottom := "", secs := 2.0) -> void:
 	msg_lbl.text = top
 	msg_sub.text = bottom
 	msg_time = secs
+
+
+func set_picker(index: int, count: int) -> void:
+	pick_lbl.text = "< FLIPPERS CHANGE TABLE  %d/%d >" % [index + 1, count] if count > 1 else ""
 
 
 func show_attract(on: bool, hi: int = 0, last: int = -1) -> void:

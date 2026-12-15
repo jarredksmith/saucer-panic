@@ -42,6 +42,21 @@ var beam: MeshInstance3D
 var beam_on := false
 var gi_light: DirectionalLight3D
 var gi_flash := 0.0
+var theme: Dictionary = {}
+var env: Environment
+var pf_mat: StandardMaterial3D
+var view_mode := 0
+var toy_kind := "saucer"
+var toy_sign: MeshInstance3D
+var toy_sign_mat: StandardMaterial3D
+var blackout := false
+var dark := 0.0            # 0 = lights on, 1 = lights out
+var flicker := 0.0
+var flicker_wait := 4.0
+var mover_node: Node3D
+var mover_hit_t := 0.0
+var ball_glows: Array[MeshInstance3D] = []
+var glow_col := Color(1.0, 0.5, 0.1)
 
 
 func p3(x: float, y: float, h: float = 0.0) -> Vector3:
@@ -50,6 +65,9 @@ func p3(x: float, y: float, h: float = 0.0) -> Vector3:
 
 func build(t: Dictionary, fancy: bool) -> void:
 	table = t
+	theme = t.get("theme", {})
+	toy_kind = theme.get("toy", "saucer")
+	glow_col = _tc("bumper_glow", Color(1.0, 0.5, 0.1))
 	_environment(fancy)
 	_playfield()
 	_walls()
@@ -66,6 +84,17 @@ func build(t: Dictionary, fancy: bool) -> void:
 
 
 # ------------------------------------------------------------------ helpers
+func _tc(key: String, fallback: Color) -> Color:
+	var v = theme.get(key, null)
+	if v is Array and v.size() >= 3:
+		return Color(v[0], v[1], v[2])
+	return fallback
+
+
+func _tex(key: String, fallback: String) -> Texture2D:
+	return load(String(theme.get(key, fallback)))
+
+
 func _mat(col: Color, metallic := 0.0, rough := 0.6, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
@@ -159,12 +188,12 @@ func _two_sided(m: StandardMaterial3D) -> StandardMaterial3D:
 
 # ------------------------------------------------------------------ scene
 func _environment(fancy: bool) -> void:
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.01, 0.01, 0.03)
 	var sky := Sky.new()
 	var pm := PanoramaSkyMaterial.new()
-	pm.panorama = load("res://assets/art/env.jpg")
+	pm.panorama = _tex("env", "res://assets/art/env.jpg")
 	sky.sky_material = pm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -191,19 +220,42 @@ func _environment(fancy: bool) -> void:
 	add_child(gi_light)
 
 	cam = Camera3D.new()
-	cam.fov = 33.0
 	cam.near = 1.0
-	cam.far = 200.0
+	cam.far = 250.0
 	add_child(cam)
-	cam.position = Vector3(0.0, 58.0, 57.0)
-	cam.look_at(Vector3(0.0, 0.0, 21.3), Vector3.UP)
 	cam.current = true
+	set_view(view_mode)
+
+
+const VIEW_NAMES := ["CLASSIC VIEW", "TOP-DOWN VIEW", "PLAYER VIEW"]
+
+
+func set_view(mode: int) -> void:
+	## 0 classic tilt, 1 straight down with the whole table edge to edge, 2 low player's-eye view
+	view_mode = posmod(mode, 3)
+	match view_mode:
+		0:
+			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+			cam.fov = 33.0
+			cam.position = Vector3(0.0, 58.0, 57.0)
+			cam.look_at(Vector3(0.0, 0.0, 21.3), Vector3.UP)
+		1:
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+			cam.size = 43.6
+			cam.position = Vector3(0.0, 90.0, 18.3)
+			cam.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		2:
+			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+			cam.fov = 44.0
+			cam.position = Vector3(0.0, 30.0, 61.0)
+			cam.look_at(Vector3(0.0, 0.0, 15.0), Vector3.UP)
 
 
 func _playfield() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(20, 40)
-	_add(pm, _unshaded(Color(1, 1, 1), load("res://assets/art/playfield.jpg")), Vector3(0, 0, 20))
+	pf_mat = _unshaded(Color(1, 1, 1), _tex("playfield", "res://assets/art/playfield.jpg"))
+	_add(pm, pf_mat, Vector3(0, 0, 20))
 
 
 func _walls() -> void:
@@ -235,7 +287,8 @@ func _walls() -> void:
 			_tube(rails, PackedVector3Array([p3(a2.x, a2.y, h - 0.05), p3(b2.x, b2.y, h - 0.05)]), 0.17, 8)
 	_add(blades.commit(), _two_sided(_mat(Color(0.8, 0.82, 0.88), 0.9, 0.3)))
 	_add(rails.commit(), _chrome())
-	_add(rubber.commit(), _two_sided(_mat(Color(0.9, 0.08, 0.07), 0.0, 0.55, Color(0.22, 0.01, 0.01))))
+	var rub := _tc("rubber", Color(0.9, 0.08, 0.07))
+	_add(rubber.commit(), _two_sided(_mat(rub, 0.0, 0.55, rub * 0.22)))
 
 	# posts: a chrome pin wearing a rubber ring, two MultiMeshes in total
 	var posts: Array = []
@@ -254,7 +307,7 @@ func _walls() -> void:
 	cap.radial_segments = 12
 	cap.rings = 6
 	var parts := [
-		[cm, _mat(Color(0.92, 0.1, 0.08), 0.0, 0.5, Color(0.25, 0.02, 0.02)), 1.0, 0.42, 0.4],
+		[cm, _mat(rub, 0.0, 0.5, rub * 0.25), 1.0, 0.42, 0.4],
 		[cm, _chrome(), 0.6, 1.0, 0.5],
 		[cap, _chrome(), 0.62, 0.3, 1.0],
 	]
@@ -284,7 +337,7 @@ func _cabinet() -> void:
 	trims.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x in [-10.05, 10.05]:
 		_tube(trims, PackedVector3Array([Vector3(x, 2.05, -1.0), Vector3(x, 2.05, 41.0)]), 0.16, 8)
-	_add(trims.commit(), _two_sided(_mat(Color(1.0, 0.82, 0.35), 1.0, 0.12)))
+	_add(trims.commit(), _two_sided(_mat(_tc("trim", Color(1.0, 0.82, 0.35)), 1.0, 0.12)))
 
 	# printed plastics over the corners outside the top arch
 	var st := SurfaceTool.new()
@@ -302,7 +355,7 @@ func _cabinet() -> void:
 				st.add_vertex(p3(v.x, v.y, hgt))
 			prev = cur
 	var cmat := _two_sided(_mat(Color(1, 1, 1), 0.0, 0.25))
-	var ctex: Texture2D = load("res://assets/art/corner.jpg")
+	var ctex: Texture2D = _tex("corner", "res://assets/art/corner.jpg")
 	cmat.albedo_texture = ctex
 	cmat.emission_enabled = true
 	cmat.emission_texture = ctex
@@ -312,15 +365,16 @@ func _cabinet() -> void:
 	# back wall art
 	var q := QuadMesh.new()
 	q.size = Vector2(21.8, 9.2)
-	_add(q, _unshaded(Color(0.95, 0.95, 0.95), load("res://assets/art/backwall.jpg")), Vector3(0, 4.6, -0.12))
+	_add(q, _unshaded(Color(0.95, 0.95, 0.95), _tex("backwall", "res://assets/art/backwall.jpg")), Vector3(0, 4.6, -0.12))
 
 	# enamelled apron with its printed card
 	var ap := BoxMesh.new()
 	ap.size = Vector3(18.6, 1.25, 2.3)
-	_add(ap, _mat(Color(0.5, 0.03, 0.05), 0.75, 0.22, Color(0.08, 0.0, 0.0)), Vector3(-0.7, 0.625, 38.95))
+	var apc := _tc("apron_color", Color(0.5, 0.03, 0.05))
+	_add(ap, _mat(apc, 0.75, 0.22, apc * 0.16), Vector3(-0.7, 0.625, 38.95))
 	var card := PlaneMesh.new()
 	card.size = Vector2(3.85, 2.15)
-	_add(card, _unshaded(Color(1, 1, 1), load("res://assets/art/apron.jpg")), Vector3(-0.7, 1.262, 38.93))
+	_add(card, _unshaded(Color(1, 1, 1), _tex("apron", "res://assets/art/apron.jpg")), Vector3(-0.7, 1.262, 38.93))
 	var edge := SurfaceTool.new()
 	edge.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tube(edge, PackedVector3Array([Vector3(-10.0, 1.25, 37.8), Vector3(8.6, 1.25, 37.8)]), 0.1, 8)
@@ -337,8 +391,8 @@ func _cabinet() -> void:
 
 
 func _bumpers() -> void:
-	var ps: PackedScene = load("res://assets/models/bumper.glb")
-	var gm := _unshaded(Color(1.0, 0.55, 0.1), load("res://assets/art/glow.png"))
+	var ps: PackedScene = load(String(theme.get("bumper_model", "res://assets/models/bumper.glb")))
+	var gm := _unshaded(glow_col, load("res://assets/art/glow.png"))
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var gp := PlaneMesh.new()
@@ -391,7 +445,10 @@ func _targets() -> void:
 		var bm := BoxMesh.new()
 		if k.begins_with("drop"):
 			bm.size = Vector3(a.distance_to(b) - 0.1, 1.05, 0.24)
-			var mi := _add(bm, _mat(Color(0.2, 0.95, 0.3), 0.1, 0.35, Color(0.03, 0.3, 0.05)), p3(mid.x, mid.y, 0.53))
+			var dc := _tc("beam", Color(0.2, 0.95, 0.3))
+			var mi := _add(bm, _mat(dc, 0.1, 0.35, dc * 0.3), p3(mid.x, mid.y, 0.53))
+			var dd := b - a
+			mi.rotation.y = -atan2(dd.y, dd.x)
 			drop_nodes.append(mi)
 		elif k.begins_with("stand"):
 			bm.size = Vector3(a.distance_to(b) - 0.1, 0.9, 0.22)
@@ -403,7 +460,7 @@ func _targets() -> void:
 
 func _slings() -> void:
 	# printed plastics over each slingshot, flashing when they fire
-	var tex: Texture2D = load("res://assets/art/sling.jpg")
+	var tex: Texture2D = _tex("sling", "res://assets/art/sling.jpg")
 	for side in ["l", "r"]:
 		var pts: Array[Vector2] = []
 		for s in table["segs"]:
@@ -543,37 +600,100 @@ func _ramps() -> void:
 
 func _saucer() -> void:
 	var sc: Array = table["scoop"]
-	saucer_home = p3(sc[0], sc[1] + 0.5, 2.9)
+	var beam_col := _tc("beam", Color(0.25, 1.0, 0.2))
 	saucer = Node3D.new()
-	saucer.position = saucer_home
 	add_child(saucer)
-	var ps: PackedScene = load("res://assets/models/saucer.glb")
-	if ps:
-		var inst := ps.instantiate()
-		inst.scale = Vector3(2.1, 2.1, 2.1)
-		saucer.add_child(inst)
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			for si in range(mi.mesh.get_surface_count()):
-				var sm = mi.mesh.surface_get_material(si)
-				if sm is StandardMaterial3D:
-					sm.metallic = 0.75
-					sm.roughness = 0.3
-					sm.albedo_color = Color(0.8, 0.8, 0.85)
+	if toy_kind == "exit":
+		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
+		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
+		var frame := _mat(Color(0.35, 0.25, 0.12), 0.1, 0.6)
+		var post := BoxMesh.new()
+		post.size = Vector3(0.3, 3.4, 0.3)
+		_add(post, frame, Vector3(-1.5, 1.7, 0), saucer)
+		_add(post, frame, Vector3(1.5, 1.7, 0), saucer)
+		var lintel := BoxMesh.new()
+		lintel.size = Vector3(3.3, 0.3, 0.3)
+		_add(lintel, frame, Vector3(0, 3.4, 0), saucer)
+		var dq := QuadMesh.new()
+		dq.size = Vector2(2.7, 3.2)
+		_add(dq, _two_sided(_unshaded(Color(0.01, 0.01, 0.01))), Vector3(0, 1.65, -0.05), saucer)
+		var sb := BoxMesh.new()
+		sb.size = Vector3(2.4, 0.85, 0.25)
+		toy_sign_mat = _mat(Color(0.9, 0.08, 0.05), 0.0, 0.4, Color(1.0, 0.1, 0.05))
+		toy_sign_mat.emission_energy_multiplier = 2.0
+		toy_sign = _add(sb, toy_sign_mat, Vector3(0, 4.15, 0), saucer)
+		var lb := Label3D.new()
+		lb.text = "EXIT"
+		lb.font = load("res://assets/fonts/Bungee.ttf")
+		lb.font_size = 96
+		lb.pixel_size = 0.0075
+		lb.modulate = Color(1, 1, 1)
+		lb.outline_size = 10
+		lb.outline_modulate = Color(0.3, 0.0, 0.0)
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.no_depth_test = true
+		lb.position = Vector3(0, 0, 0.2)
+		toy_sign.add_child(lb)
+	else:
+		saucer_home = p3(sc[0], sc[1] + 0.5, 2.9)
+		var ps: PackedScene = load("res://assets/models/saucer.glb")
+		if ps:
+			var inst := ps.instantiate()
+			inst.scale = Vector3(2.1, 2.1, 2.1)
+			saucer.add_child(inst)
+			for mi in inst.find_children("*", "MeshInstance3D", true, false):
+				for si in range(mi.mesh.get_surface_count()):
+					var sm = mi.mesh.surface_get_material(si)
+					if sm is StandardMaterial3D:
+						sm.metallic = 0.75
+						sm.roughness = 0.3
+						sm.albedo_color = Color(0.8, 0.8, 0.85)
+	saucer.position = saucer_home
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.9
 	cm.bottom_radius = 1.5
-	cm.height = 3.0
+	cm.height = 2.4
 	cm.radial_segments = 16
 	cm.cap_top = false
 	cm.cap_bottom = false
-	var bm := _unshaded(Color(0.25, 1.0, 0.2, 0.3))
+	var bm := _unshaded(Color(beam_col.r, beam_col.g, beam_col.b, 0.3))
 	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bm.no_depth_test = false
-	cm.height = 2.4
 	beam = _add(cm, bm, p3(sc[0], sc[1] + 0.3, 1.2))
 	beam.visible = false
+
+	# the thing that wanders the playfield, on tables that have one
+	var mv = table.get("features", {}).get("mover", null)
+	if mv is Dictionary:
+		mover_node = Node3D.new()
+		add_child(mover_node)
+		var body := CylinderMesh.new()
+		body.top_radius = 0.22
+		body.bottom_radius = float(mv["r"])
+		body.height = 3.6
+		body.radial_segments = 12
+		var black := _unshaded(Color(0.01, 0.01, 0.012))
+		_add(body, black, Vector3(0, 1.8, 0), mover_node)
+		var head := SphereMesh.new()
+		head.radius = 0.42
+		head.height = 0.95
+		head.radial_segments = 12
+		head.rings = 6
+		_add(head, black, Vector3(0, 3.75, 0), mover_node)
+		var eye := SphereMesh.new()
+		eye.radius = 0.07
+		eye.height = 0.14
+		eye.radial_segments = 6
+		eye.rings = 3
+		var white := _unshaded(Color(1, 1, 0.9))
+		_add(eye, white, Vector3(-0.15, 3.8, 0.38), mover_node)
+		_add(eye, white, Vector3(0.15, 3.8, 0.38), mover_node)
+		var pool := PlaneMesh.new()
+		pool.size = Vector2(3.2, 3.2)
+		var pm := _unshaded(Color(0, 0, 0), load("res://assets/art/shadow.png"))
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_add(pool, pm, Vector3(0, 0.025, 0), mover_node)
 
 
 func _lamps() -> void:
@@ -623,12 +743,23 @@ func _balls() -> void:
 		var s := _add(pm, shm)
 		s.visible = false
 		shadow_nodes.append(s)
+		var gq := PlaneMesh.new()
+		gq.size = Vector2(9.0, 9.0)
+		var gmat := _unshaded(Color(1.0, 0.95, 0.7), load("res://assets/art/glow.png"))
+		gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var g := _add(gq, gmat)
+		g.visible = false
+		ball_glows.append(g)
 
 
 func _misc() -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(1.35, 0.8, 0.06)
 	spinner = _add(bm, _two_sided(_mat(Color(1.0, 0.3, 0.1), 0.4, 0.3, Color(0.3, 0.05, 0.0))), p3(-9.15, 14.6, 0.75))
+	for sn in table["sensors"]:
+		if sn["id"] == "spinner":
+			spinner.position = p3(sn["p"][0], sn["p"][1], 0.75)
 
 
 # ------------------------------------------------------------------ control
@@ -690,6 +821,14 @@ func set_beam(on: bool) -> void:
 	beam_on = on
 
 
+func set_blackout(on: bool) -> void:
+	blackout = on
+
+
+func mover_hit() -> void:
+	mover_hit_t = 0.5
+
+
 func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	clock += delta
 	# balls
@@ -704,6 +843,10 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 			var under := maxf(b.height, 0.0)
 			shadow_nodes[i].position = p3(b.pos.x + 0.12 + under * 0.1, b.pos.y + 0.15 + under * 0.12, 0.02)
 			shadow_nodes[i].visible = b.height > -0.1
+		ball_glows[i].visible = vis and dark > 0.02
+		if ball_glows[i].visible:
+			ball_glows[i].position = ball_nodes[i].position * Vector3(1, 0, 1) + Vector3(0, 0.035, 0)
+			ball_glows[i].material_override.albedo_color = Color(1.0, 0.95, 0.7) * (0.55 * dark)
 	# flippers
 	for i in range(flipper_nodes.size()):
 		var f: PinPhysics.Flipper = phys.flippers[i]
@@ -715,7 +858,7 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		bumper_t[i] = maxf(0.0, bumper_t[i] - delta)
 		var k := bumper_t[i] / 0.18
 		bumper_caps[i].scale = Vector3(1.0 + 0.1 * k, 1.0 - 0.2 * k, 1.0 + 0.1 * k)
-		bumper_glows[i].material_override.albedo_color = Color(1.0, 0.5, 0.1) * (0.22 + 1.6 * k)
+		bumper_glows[i].material_override.albedo_color = glow_col * ((0.22 + 1.6 * k) * (1.0 - 0.75 * flicker))
 	# drop targets
 	for i in range(drop_nodes.size()):
 		var ty := -0.56 if drop_down[i] else 0.53
@@ -733,21 +876,47 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	spinner.rotation.x += spin_vel * delta
 	if absf(spin_vel) < 0.05:
 		spinner.rotation.x = lerp_angle(spinner.rotation.x, 0.0, delta * 6.0)
-	# saucer
+	# centre toy
 	saucer_shake = maxf(0.0, saucer_shake - delta)
 	saucer_sink = move_toward(saucer_sink, 1.0 if saucer_dead else 0.0, delta * 0.9)
-	var bob := sin(clock * 1.7) * 0.22 * (1.0 - saucer_sink)
-	var shake := Vector3(sin(clock * 61.0), 0.0, cos(clock * 47.0)) * 0.22 * saucer_shake
-	saucer.position = saucer_home + Vector3(0, bob - 1.7 * saucer_sink, 0) + shake
-	saucer.rotation.y += delta * (0.9 * (1.0 - saucer_sink) + 6.0 * saucer_shake)
-	saucer.rotation.z = 0.12 * sin(clock * 0.9) * (1.0 - saucer_sink) + 0.45 * saucer_sink
-	saucer.rotation.x = 0.1 * sin(clock * 37.0) * saucer_shake
+	if toy_kind == "exit":
+		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
+		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05
+		saucer.position = saucer_home + Vector3(sin(clock * 55.0) * 0.08 * saucer_shake, 0, 0)
+		toy_sign.rotation.z = 0.5 * saucer_sink
+		toy_sign.position.y = 4.15 - 0.5 * saucer_sink
+	else:
+		var bob := sin(clock * 1.7) * 0.22 * (1.0 - saucer_sink)
+		var shake := Vector3(sin(clock * 61.0), 0.0, cos(clock * 47.0)) * 0.22 * saucer_shake
+		saucer.position = saucer_home + Vector3(0, bob - 1.7 * saucer_sink, 0) + shake
+		saucer.rotation.y += delta * (0.9 * (1.0 - saucer_sink) + 6.0 * saucer_shake)
+		saucer.rotation.z = 0.12 * sin(clock * 0.9) * (1.0 - saucer_sink) + 0.45 * saucer_sink
+		saucer.rotation.x = 0.1 * sin(clock * 37.0) * saucer_shake
 	beam.visible = beam_on and not saucer_dead
 	if beam.visible:
 		beam.scale = Vector3(1.0 + 0.08 * sin(clock * 9.0), 1.0, 1.0 + 0.08 * sin(clock * 9.0))
+	# wandering figure
+	if mover_node and phys.mov_p.size() > 0:
+		mover_hit_t = maxf(0.0, mover_hit_t - delta)
+		var mp: Vector2 = phys.mov_p[0]
+		mover_node.position = p3(mp.x, mp.y)
+		mover_node.rotation.z = 0.06 * sin(clock * 2.3) + 0.5 * mover_hit_t * sin(clock * 40.0)
+		mover_node.scale = Vector3(1, 1.0 + 0.04 * sin(clock * 3.1) - 0.5 * mover_hit_t, 1)
+	# failing lights: an occasional flicker on tables that ask for it, and full darkness in lights-out
+	if theme.get("flicker", false):
+		flicker_wait -= delta
+		if flicker_wait <= 0.0:
+			flicker_wait = randf_range(2.5, 9.0)
+			flicker = 1.0
+		flicker = maxf(0.0, flicker - delta * 3.5)
+	dark = move_toward(dark, 1.0 if blackout else 0.0, delta * 2.5)
+	var fl := (0.35 * flicker * (1.0 if fmod(clock * 23.0, 1.0) > 0.5 else 0.3))
+	var lum := clampf(1.0 - 0.86 * dark - fl, 0.08, 1.0)
+	pf_mat.albedo_color = Color(lum, lum, lum * (1.0 - 0.1 * dark))
+	env.ambient_light_energy = 0.75 * lum
 	# general illumination flash
 	gi_flash = maxf(0.0, gi_flash - delta)
-	gi_light.light_energy = 1.15 + 2.2 * gi_flash
+	gi_light.light_energy = 1.15 * lum + 2.2 * gi_flash
 	# lamps
 	var blink := 1.0 if fmod(clock, 0.5) < 0.25 else 0.0
 	var fast := 1.0 if fmod(clock, 0.16) < 0.08 else 0.0

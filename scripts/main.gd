@@ -1,28 +1,36 @@
 extends Node2D
-## Entry point: window and screen rotation, input bindings, and the game loop.
+## Entry point: window and screen rotation, input bindings, table loading and the game loop.
 ##
 ## The whole game renders into a 600x1024 portrait SubViewport. On the cabinet
-## the 7" panel is a landscape 1024x600 display mounted sideways, so the
-## viewport is drawn rotated instead of rotating the OS desktop.
+## the 7" panel is a landscape display mounted sideways, so the viewport is
+## drawn rotated instead of rotating the OS desktop.
 ##
 ## Optional arguments (after `--`):
 ##   --rotate=0|90|270   force a rotation        --windowed   don't go fullscreen
 ##   --fill=0|1          stretch the picture to cover the whole screen
-##   --sim=SECONDS       headless self-play test --shot=FILE  save a screenshot and quit
-##   --play              with --shot, capture a game in progress instead of the title screen
+##   --table=N           start on table N        --view=N     camera view 0, 1 or 2
+##   --sim=SECONDS       headless self-play test --shots      list what each flipper can reach
+##   --shot=FILE         save a screenshot and quit (add --play for a game in progress)
 
 const VW := 600
 const VH := 1024
 const SETTINGS := "user://settings.cfg"
+const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D
 var game: Game
 var phys: PinPhysics
+var view: TableView
+var hud: Hud
 var rotate_deg := -1      # -1 = automatic
 var args := {}
 var frames := 0
 var fill := false     # stretch to cover the screen, for panels fed a signal of another shape
+var fancy := true
+var table_index := 0
+var view_mode := 0
+var switching := false
 
 
 func _ready() -> void:
@@ -34,30 +42,31 @@ func _ready() -> void:
 	cf.load(SETTINGS)
 	rotate_deg = int(cf.get_value("display", "rotate", -1))
 	var fullscreen: bool = cf.get_value("display", "fullscreen", on_pi)
-	var fancy: bool = cf.get_value("display", "glow", not on_pi)
+	fancy = cf.get_value("display", "glow", not on_pi)
 	fill = cf.get_value("display", "fill", on_pi)
-	if args.has("fill"):
-		fill = args["fill"] != "0"
-	if not cf.has_section_key("display", "fill"):
-		cf.set_value("display", "fill", fill)
-		cf.save(SETTINGS)
-	if not FileAccess.file_exists(SETTINGS):
+	table_index = clampi(int(cf.get_value("game", "table", 0)), 0, TABLES.size() - 1)
+	view_mode = int(cf.get_value("game", "view", 0))
+	if not cf.has_section_key("display", "fill") or not FileAccess.file_exists(SETTINGS):
 		cf.set_value("display", "rotate", rotate_deg)
 		cf.set_value("display", "fullscreen", fullscreen)
 		cf.set_value("display", "glow", fancy)
+		cf.set_value("display", "fill", fill)
 		cf.save(SETTINGS)
+	if args.has("fill"):
+		fill = args["fill"] != "0"
 	if args.has("rotate"):
 		rotate_deg = int(args["rotate"])
-	if args.has("windowed") or args.has("shot") or args.has("sim"):
+	if args.has("table"):
+		table_index = clampi(int(args["table"]), 0, TABLES.size() - 1)
+	if args.has("view"):
+		view_mode = int(args["view"])
+	if args.has("windowed") or args.has("shot") or args.has("sim") or args.has("shots"):
 		fullscreen = false
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 	_bind_inputs()
-
-	var f := FileAccess.open("res://assets/table.json", FileAccess.READ)
-	var table: Dictionary = JSON.parse_string(f.get_as_text())
 
 	vp = SubViewport.new()
 	vp.size = Vector2i(VW, VH)
@@ -71,22 +80,61 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
-	phys = PinPhysics.new()
-	phys.setup(table)
-	var view := TableView.new()
-	vp.add_child(view)
-	view.build(table, fancy)
-	var hud := Hud.new()
-	vp.add_child(hud)
-	hud.build()
-	game = Game.new()
-	add_child(game)
-	game.init(table, phys, view, hud)
+	load_table(table_index)
 
 	if args.has("shots"):
 		_shot_map()
 	elif args.has("sim"):
 		_simulate(float(args["sim"]))
+
+
+func load_table(index: int) -> void:
+	## Tears down the current table, if any, and builds another one.
+	table_index = posmod(index, TABLES.size())
+	for old in [game, view, hud]:
+		if old != null:
+			old.queue_free()
+	var f := FileAccess.open(TABLES[table_index], FileAccess.READ)
+	var table: Dictionary = JSON.parse_string(f.get_as_text())
+	phys = PinPhysics.new()
+	phys.setup(table)
+	view = TableView.new()
+	view.view_mode = view_mode
+	vp.add_child(view)
+	view.build(table, fancy)
+	hud = Hud.new()
+	vp.add_child(hud)
+	hud.build(table)
+	hud.set_picker(table_index, TABLES.size())
+	game = Game.new()
+	add_child(game)
+	game.init(table, phys, view, hud)
+	game.table_change.connect(_on_table_change, CONNECT_DEFERRED)
+	game.view_change.connect(_on_view_change)
+	switching = false
+
+
+func _save_choice() -> void:
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	cf.set_value("game", "table", table_index)
+	cf.set_value("game", "view", view_mode)
+	cf.save(SETTINGS)
+
+
+func _on_table_change(dirn: int) -> void:
+	if switching or TABLES.size() < 2:
+		return
+	switching = true
+	load_table(table_index + dirn)
+	_save_choice()
+
+
+func _on_view_change() -> void:
+	view_mode = (view_mode + 1) % 3
+	view.set_view(view_mode)
+	hud.message(TableView.VIEW_NAMES[view_mode], "", 1.2)
+	_save_choice()
 
 
 func _bind_inputs() -> void:
@@ -142,7 +190,7 @@ func _layout() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if args.has("sim") or args.has("shots"):
+	if args.has("sim") or args.has("shots") or switching:
 		return
 	game.tick(delta)
 
@@ -155,6 +203,9 @@ func _process(_delta: float) -> void:
 		var wait := 520 if args.has("play") else 20
 		if args.has("frames"):
 			wait = int(args["frames"])
+		if args.has("dark") and frames == wait - 40:
+			game.x2_time = 20.0
+			view.set_blackout(true)
 		if frames == wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(args["shot"])
@@ -173,6 +224,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		cf.set_value("display", "rotate", rotate_deg)
 		cf.save(SETTINGS)
 		_layout()
+	elif event.physical_keycode == KEY_V and game.state != Game.SETUP:
+		_on_view_change()
+	elif event.physical_keycode == KEY_T and game.state == Game.ATTRACT:
+		_on_table_change(1)
 	elif event.physical_keycode == KEY_ESCAPE and game.state != Game.SETUP:
 		get_tree().quit()
 	elif event.physical_keycode == KEY_F11:
@@ -205,7 +260,7 @@ func _simulate(seconds: float) -> void:
 				phys.remove_ball(b)
 				break
 	var ms := Time.get_ticks_msec() - t0
-	print("SIM %ds in %dms (%.1fx realtime)" % [int(seconds), ms, seconds * 1000.0 / maxf(ms, 1)])
+	print("SIM table %d, %ds in %dms (%.1fx realtime)" % [table_index, int(seconds), ms, seconds * 1000.0 / maxf(ms, 1)])
 	print("games=%d best=%d avg=%d max_balls=%d" % [games, best, total / maxi(games, 1), max_balls])
 	var keys := game.stats.keys()
 	keys.sort()
@@ -217,6 +272,8 @@ func _simulate(seconds: float) -> void:
 func _shot_map() -> void:
 	## Developer check: feed balls to each flipper, flip at different moments
 	## and count what the shots reach.
+	phys.mov_p.clear()
+	phys.mov_r.clear()
 	for side in range(2):
 		var f: PinPhysics.Flipper = phys.flippers[side]
 		var hist := {}
@@ -241,9 +298,10 @@ func _shot_map() -> void:
 						if not fired or first != "":
 							continue
 						var id := String(ev[1])
-						if ev[0] in ["ramp_enter", "target", "bumper", "drain"]:
+						if ev[0] in ["ramp_enter", "target", "bumper", "drain", "mover"]:
 							first = "%s %s" % [ev[0], id]
-						elif ev[0] == "sensor" and (id.begins_with("orbit") or id == "scoop" or id.begins_with("lane") or id == "spinner"):
+						elif ev[0] == "sensor" and (id.begins_with("orbit") or id == "scoop" or id.begins_with("lane")
+								or id == "spinner" or id == "noclip"):
 							first = "sensor " + id
 					phys.events.clear()
 					if first != "" or not phys.balls.has(ball):

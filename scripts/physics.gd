@@ -89,6 +89,8 @@ var flippers: Array[Flipper] = []
 var balls: Array[Ball] = []
 var events: Array = []        # [name, id, value, ball]
 var flippers_enabled := true
+var mov_p: Array[Vector2] = []       # moving round obstacles (position set by the game each frame)
+var mov_r := PackedFloat32Array()
 
 
 func setup(t: Dictionary) -> void:
@@ -399,6 +401,26 @@ func _step_ball(b: Ball, h: float) -> void:
 				var e := c_e[i] if vn < -2.5 else 0.0
 				vx -= (1.0 + e) * vn * nx
 				vy -= (1.0 + e) * vn * ny
+
+	for i in range(mov_p.size()):
+		var dx := px - mov_p[i].x
+		var dy := py - mov_p[i].y
+		var rr := R + mov_r[i]
+		var d2 := dx * dx + dy * dy
+		if d2 >= rr * rr or d2 < 1e-10:
+			continue
+		var d := sqrt(d2)
+		var nx := dx / d
+		var ny := dy / d
+		px += nx * (rr - d)
+		py += ny * (rr - d)
+		var vn := vx * nx + vy * ny
+		if vn < 0.0:
+			var tx := vx - vn * nx
+			var ty := vy - vn * ny
+			vx = nx * 26.0 + tx * 0.5
+			vy = ny * 26.0 + ty * 0.5
+			events.append(["mover", str(i), -vn, b])
 
 	# flippers
 	if py > 31.0 and px < lane_x:
