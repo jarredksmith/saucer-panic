@@ -6,8 +6,9 @@ The theme is a 1950s B-movie alien invasion in the style of 1990s pinball machin
 
 ![Gameplay](docs/screenshot.png)
 
-Made with Godot 4.4 (Compatibility renderer). Playfield art, backglass art, the 3D saucer
-model and the music were generated with Higgsfield. Everything else is code.
+Made with Godot 4.4 (Compatibility renderer). The playfield and backglass art, the 3D saucer
+and pop bumper models, the slingshot, corner and apron art, the reflection map that the chrome
+parts mirror, and the music were generated with Higgsfield. Everything else is code.
 
 ## Play it on a desktop
 

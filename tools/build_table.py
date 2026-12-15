@@ -211,9 +211,7 @@ d.polygon([px(p) for p in [(-2.85, 17.3), (-2.85, 14.4), (C, 13.5), (mx(-2.85), 
 for m in (lambda x: x, mx):
     d.polygon([px((m(-2.85), 14.4)), px((m(-6.5), 15.6)), px((m(-6.5), 18.6)), px((m(-4.3), 18.4)),
                px((m(-4.2), 18.3)), px((m(-2.95), 17.55)), px((m(-2.85), 17.3))], fill=(10, 8, 30, 190))
-    d.polygon([px((m(-7.0), 27.3)), px((m(-7.0), 31.5)), px((m(-4.7), 32.75))], fill=(250, 240, 220, 235))
-    d.line([px((m(-7.0), 27.3)), px((m(-7.0), 31.5)), px((m(-4.7), 32.75)), px((m(-7.0), 27.3))],
-           fill=(200, 30, 30, 255), width=6)
+    d.polygon([px((m(-7.0), 27.3)), px((m(-7.0), 31.5)), px((m(-4.7), 32.75))], fill=(12, 10, 26, 235))
 # scoop hole
 sx, sy = px(SCOOP)
 d.ellipse([sx - 42, sy - 42, sx + 42, sy + 42], fill=(0, 0, 0, 255), outline=(120, 255, 90, 255), width=5)
@@ -222,18 +220,46 @@ for b in BUMPERS:
     bx, by = px(b)
     d.ellipse([bx - 74, by - 74, bx + 74, by + 74], fill=(10, 10, 30, 150), outline=(255, 210, 60, 230), width=5)
 
-lab_font = font("Oswald-Bold", 30)
+def jewel(r, col, arrow=False):
+    """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
+    n = int(r * 2.9) | 1
+    c = n / 2.0
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    dx, dy = (xx - c + 0.5) / r, (yy - c + 0.5) / r
+    rr = np.hypot(dx, dy)
+    th = np.arctan2(dy, dx)
+    if arrow:
+        m = Image.new("L", (n, n), 0)
+        pts = [(c, c - r * 1.25), (c + r, c + r * 0.55), (c + r * 0.42, c + r * 0.55), (c + r * 0.42, c + r * 1.25),
+               (c - r * 0.42, c + r * 1.25), (c - r * 0.42, c + r * 0.55), (c - r, c + r * 0.55)]
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+        inside = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255.0
+        edge = np.asarray(m.filter(ImageFilter.GaussianBlur(r * 0.16)), np.float32) / 255.0
+        depth = np.clip((edge - 0.5) * 2.4, 0, 1)
+        bez = np.asarray(m.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(1.0)), np.float32) / 255.0
+    else:
+        inside = np.clip((1.0 - rr) * r * 0.9, 0, 1)
+        depth = np.clip(1.0 - rr, 0, 1) ** 0.55
+        bez = np.clip((1.12 - rr) * r * 0.9, 0, 1)
+    facets = 0.5 + 0.5 * np.cos(th * 12.0 + rr * 5.0)
+    rings = 0.5 + 0.5 * np.cos(rr * 15.0)
+    shade = 0.34 + 0.30 * depth + 0.10 * facets * depth + 0.06 * rings
+    shade *= 1.0 - 0.28 * np.clip(dy * 0.8 + 0.2, 0, 1)            # darker toward the player
+    spec = np.exp(-(((dx + 0.33) / 0.42) ** 2 + ((dy + 0.48) / 0.2) ** 2)) * 0.6 * inside
+    out = np.zeros((n, n, 4), np.float32)
+    for i in range(3):
+        lens = np.clip(col[i] * shade * 0.78 + 0.05 + spec, 0, 1)
+        ring = np.clip(0.82 - 0.5 * (dy * 0.5 + 0.5) + 0.25 * np.cos(th * 2.0 - 1.0), 0.15, 1.0)   # chrome bezel
+        out[..., i] = ring * (1 - inside) + lens * inside
+    out[..., 3] = bez
+    return Image.fromarray((out * 255).astype(np.uint8), "RGBA")
+
+
 for ins in inserts:
     x, y = px(ins["p"])
     r = ins["r"] * PPU
-    col = tuple(int(40 + 70 * c) for c in ins["col"])
-    if ins.get("shape") == "arrow":
-        pts = [(x, y - r * 1.25), (x + r, y + r * 0.55), (x + r * 0.42, y + r * 0.55), (x + r * 0.42, y + r * 1.25),
-               (x - r * 0.42, y + r * 1.25), (x - r * 0.42, y + r * 0.55), (x - r, y + r * 0.55)]
-        d.polygon(pts, fill=col + (235,), outline=(255, 255, 255, 255))
-        d.line(pts + [pts[0]], fill=(255, 255, 255, 255), width=3)
-    else:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=col + (235,), outline=(255, 255, 255, 255), width=3)
+    tile = jewel(r, ins["col"], ins.get("shape") == "arrow")
+    ov.alpha_composite(tile, (int(x - tile.width / 2), int(y - tile.height / 2)))
     lab = ins.get("label", "")
     if lab:
         size = int(r * (0.62 if "\n" in lab else (1.15 if len(lab) == 1 else 0.85)))
@@ -256,7 +282,54 @@ caption("DEFEND", (C, 28.55), font("Bungee", 30))
 caption("ATOMIC REACTORS", (C, 7.15), font("Bungee", 22), (255, 200, 80, 255))
 
 pf = Image.alpha_composite(pf, ov).convert("RGB")
+
+# Baked contact shadows: everything standing on the playfield darkens the art
+# beside it, which is most of what makes flat geometry read as solid.
+import cv2
+near = np.zeros((TH, TW), np.uint8)
+for s_ in segs:
+    if not s_["vis"]:
+        continue
+    a_, b_ = px(s_["a"]), px(s_["b"])
+    cv2.line(near, (int(a_[0]), int(a_[1])), (int(b_[0]), int(b_[1])), 255, 12 if s_["k"] != "gate" else 4, cv2.LINE_AA)
+for c_ in circles:
+    cx_, cy_ = px(c_["c"])
+    cv2.circle(near, (int(cx_), int(cy_)), int(c_["r"] * PPU * (1.12 if c_["k"].startswith("bumper") else 1.0)), 255, -1, cv2.LINE_AA)
+for m in (lambda x: x, mx):
+    tri = np.array([px((m(-7.0), 27.3)), px((m(-7.0), 31.5)), px((m(-4.7), 32.75))], np.int32)
+    cv2.fillPoly(near, [tri], 255, cv2.LINE_AA)
+far = np.zeros((TH, TW), np.uint8)
+for r_ in ramps:
+    pts_ = np.array([px((p[0], p[1])) for p in r_["path"]], np.int32)
+    cv2.polylines(far, [pts_], False, 255, 62, cv2.LINE_AA)
+sx_, sy_ = px((SCOOP[0], SCOOP[1] + 0.5))
+cv2.circle(far, (int(sx_), int(sy_)), int(2.0 * PPU), 255, -1, cv2.LINE_AA)
+
+
+def shadow(mask, dxp, dyp, blur, strength):
+    M = np.float32([[1, 0, dxp], [0, 1, dyp]])
+    sh = cv2.warpAffine(mask, M, (TW, TH))
+    small = cv2.resize(sh, (TW // 4, TH // 4), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), blur / 4.0)
+    return cv2.resize(small, (TW, TH), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0 * strength
+
+
+dark = np.clip(shadow(near, 9, 13, 11, 0.62) + shadow(near, 0, 0, 5, 0.25) + shadow(far, 20, 30, 26, 0.34), 0, 0.8)
+arr = np.asarray(pf, np.float32) * (1.0 - dark[..., None])
+pf = Image.fromarray(arr.astype(np.uint8))
 pf.save(A("art", "playfield.jpg"), quality=90)
+
+# plastics, apron card and the reflection environment used by the chrome parts
+Image.open(A("art", "sling_raw.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(A("art", "sling.jpg"), quality=88)
+Image.open(A("art", "corner_raw.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(A("art", "corner.jpg"), quality=88)
+Image.open(A("art", "apron_raw.png")).convert("RGB").resize((768, 430), Image.LANCZOS).save(A("art", "apron.jpg"), quality=90)
+env = np.asarray(Image.open(A("art", "env_raw.png")).convert("RGB").resize((1024, 512), Image.LANCZOS), np.float32)
+# Chrome only looks like chrome when it has something bright to reflect, so the
+# arcade panorama gets a studio-style glow overhead and a lifted floor.
+v = np.linspace(0.0, 1.0, 512)[:, None, None]
+sky_glow = np.clip(1.0 - v / 0.55, 0, 1) ** 0.8
+env = env * 0.75 + 255.0 * (0.16 + 0.72 * sky_glow)
+Image.fromarray(np.clip(env, 0, 255).astype(np.uint8)).save(A("art", "env.jpg"), quality=90)
 
 # backglass, cropped to the same portrait shape as the screen
 bg = Image.open(raw_bg).convert("RGB")
