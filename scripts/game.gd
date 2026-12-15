@@ -40,6 +40,9 @@ var earth := 0
 var saucer_hp := 3
 var wave := 1
 var multiball := false
+var mb_quick := false   # 2-ball multiball earned from ramps; leaves the main target alone
+var ramps_to_mb := 4
+const RAMPS_FOR_MB := 4
 var x2_time := 0.0
 var ball_save := 0.0
 var save_armed := false
@@ -233,6 +236,8 @@ func start_game() -> void:
 	ball_num = 1
 	wave = 1
 	saucer_hp = 3
+	ramps_to_mb = RAMPS_FOR_MB
+	mb_quick = false
 	earth = 0
 	extra_balls = 0
 	extra_awarded = false
@@ -644,6 +649,8 @@ func _sensor(id: String, speed: float, ball: PinPhysics.Ball) -> void:
 		play("glitch")
 		say("noclip", 20.0)
 		view.flash_lamp("noclip", 1.0)
+		if not multiball and not _mb_progress() and ramps_to_mb <= 2:
+			hud.message(nm[0], "%d MORE FOR MULTIBALL" % ramps_to_mb, 1.5)
 		_earth()
 
 
@@ -666,6 +673,26 @@ func _earth() -> void:
 			play("jackpot")
 
 
+func _mb_progress() -> bool:
+	## Ramps (and noclip holes) count down to a quick 2-ball multiball.
+	if multiball:
+		return false
+	ramps_to_mb -= 1
+	if ramps_to_mb > 0 or held != null:
+		return false
+	ramps_to_mb = RAMPS_FOR_MB
+	multiball = true
+	mb_quick = true
+	ball_save = 10.0
+	_serve(true)
+	var mm := tx2("multiball", "MULTIBALL", "RAMPS SCORE JACKPOTS")
+	hud.message(mm[0], mm[1], 2.4)
+	play("multiball")
+	say("multiball")
+	view.flash()
+	return true
+
+
 func _ramp_made(side: String) -> void:
 	ramps_ball += 1
 	if combo_time > 0.0 and (combo_side != side or one_ramp):
@@ -685,8 +712,15 @@ func _ramp_made(side: String) -> void:
 	else:
 		var v := 10000 * combo_n
 		add(v)
-		hud.message(tx("ramp", "ROCKET RAMP") if combo_n == 1 else "%dX COMBO" % combo_n, Hud.commas(v), 1.3)
-		play("target")
+		if _mb_progress():
+			pass
+		else:
+			var title: String = tx("ramp", "ROCKET RAMP") if combo_n == 1 else "%dX COMBO" % combo_n
+			var sub := Hud.commas(v)
+			if ramps_to_mb <= 2:
+				sub = "%d MORE FOR MULTIBALL" % maxi(ramps_to_mb, 1)
+			hud.message(title, sub, 1.5)
+			play("target")
 	_earth()
 
 
@@ -738,6 +772,7 @@ func _release_held() -> void:
 	if start_mb_on_release:
 		start_mb_on_release = false
 		multiball = true
+		mb_quick = false
 		ball_save = 14.0
 		_serve(true)
 		_serve(true)
@@ -761,10 +796,13 @@ func _drain(ball: PinPhysics.Ball) -> void:
 	var left := phys.balls.size() + pending
 	if multiball and left <= 1:
 		multiball = false
-		wave += 1
-		saucer_hp = 3
-		view.saucer_reset()
-		hud.message(tx("wave", "WAVE %d INCOMING") % wave, "", 2.0)
+		if mb_quick:
+			mb_quick = false
+		else:
+			wave += 1
+			saucer_hp = 3
+			view.saucer_reset()
+			hud.message(tx("wave", "WAVE %d INCOMING") % wave, "", 2.0)
 	if left == 0:
 		_end_ball()
 

@@ -70,6 +70,8 @@ the right shape on such a panel. Set `fill=false` if your picture looks stretche
   a Direct Hit. Clearing all three targets first doubles the hit. Three hits destroy the
   saucer and start 3-ball **Multiball**, where ramps score Jackpots and the scoop scores a
   Super Jackpot. A tougher wave arrives when multiball ends.
+- **Quick Multiball**: every 4th ramp shot adds a second ball (on The Backrooms the noclip
+  hole counts too). Ramps score Jackpots until you are back to one ball.
 - **Rocket ramps.** Alternate left and right ramps within 6 seconds to build combos.
 - **E-A-R-T-H.** Every ramp or orbit lights a letter. Spell it for an Extra Ball (once per
   game), then 100,000 each time after.
