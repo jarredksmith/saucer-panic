@@ -1,0 +1,160 @@
+class_name Hud
+extends CanvasLayer
+## Dot-matrix style score display, the attract screen and the button setup screen.
+
+const W := 600
+const H := 1024
+const DMD_H := 96
+const AMBER := Color(1.0, 0.58, 0.08)
+
+var dmd_font: Font
+var title_font: Font
+var score_lbl: Label
+var info_lbl: Label
+var msg_lbl: Label
+var msg_sub: Label
+var msg_time := 0.0
+var attract: Control
+var press_lbl: Label
+var hi_lbl: Label
+var last_lbl: Label
+var setup: Control
+var setup_lbl: Label
+var clock := 0.0
+
+
+func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.position = rect.position
+	l.size = rect.size
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	parent.add_child(l)
+	return l
+
+
+func build() -> void:
+	dmd_font = load("res://assets/fonts/PressStart2P.ttf")
+	title_font = load("res://assets/fonts/Bungee.ttf")
+
+	var panel := ColorRect.new()
+	panel.color = Color(0.03, 0.015, 0.0)
+	panel.position = Vector2.ZERO
+	panel.size = Vector2(W, DMD_H)
+	add_child(panel)
+	score_lbl = _label(panel, dmd_font, 30, AMBER, Rect2(8, 8, W - 16, 44))
+	info_lbl = _label(panel, dmd_font, 12, AMBER * Color(1, 1, 1, 0.85), Rect2(8, 60, W - 16, 24))
+	msg_lbl = _label(panel, dmd_font, 20, AMBER, Rect2(8, 10, W - 16, 40))
+	msg_sub = _label(panel, dmd_font, 14, AMBER, Rect2(8, 54, W - 16, 30))
+	msg_lbl.visible = false
+	msg_sub.visible = false
+	var dots := TextureRect.new()
+	dots.texture = load("res://assets/art/dots.png")
+	dots.stretch_mode = TextureRect.STRETCH_TILE
+	dots.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dots.position = Vector2.ZERO
+	dots.size = Vector2(W, DMD_H)
+	dots.modulate = Color(0, 0, 0, 0.55)
+	panel.add_child(dots)
+	var edge := ColorRect.new()
+	edge.color = Color(0.9, 0.7, 0.2)
+	edge.position = Vector2(0, DMD_H)
+	edge.size = Vector2(W, 3)
+	add_child(edge)
+
+	# attract screen
+	attract = Control.new()
+	attract.size = Vector2(W, H)
+	add_child(attract)
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/art/backglass.jpg")
+	bg.size = Vector2(W, H)
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	attract.add_child(bg)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.25)
+	shade.size = Vector2(W, H)
+	attract.add_child(shade)
+	for line in [["SAUCER", 110, 84], ["PANIC!", 200, 96]]:
+		var t := _label(attract, title_font, line[2], Color(1.0, 0.88, 0.2), Rect2(0, line[1], W, 110))
+		t.text = line[0]
+		t.add_theme_color_override("font_outline_color", Color(0.75, 0.08, 0.05))
+		t.add_theme_constant_override("outline_size", 22)
+		t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		t.add_theme_constant_override("shadow_offset_x", 6)
+		t.add_theme_constant_override("shadow_offset_y", 8)
+		t.clip_text = false
+	var plate := ColorRect.new()
+	plate.color = Color(0, 0, 0, 0.72)
+	plate.position = Vector2(40, 800)
+	plate.size = Vector2(W - 80, 190)
+	attract.add_child(plate)
+	press_lbl = _label(attract, dmd_font, 22, AMBER, Rect2(40, 812, W - 80, 44))
+	press_lbl.text = "PRESS START"
+	hi_lbl = _label(attract, dmd_font, 14, Color(0.5, 1.0, 0.4), Rect2(40, 866, W - 80, 30))
+	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 900, W - 80, 26))
+	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
+	hint.text = "HOLD ANY BUTTON 3 SEC (OR PRESS M)\nTO SET UP YOUR BUTTONS"
+
+	# button setup screen
+	setup = Control.new()
+	setup.size = Vector2(W, H)
+	setup.visible = false
+	add_child(setup)
+	var sb := ColorRect.new()
+	sb.color = Color(0.02, 0.02, 0.08, 0.96)
+	sb.size = Vector2(W, H)
+	setup.add_child(sb)
+	var st := _label(setup, title_font, 40, Color(1.0, 0.88, 0.2), Rect2(0, 220, W, 60))
+	st.text = "BUTTON SETUP"
+	setup_lbl = _label(setup, dmd_font, 16, Color.WHITE, Rect2(30, 330, W - 60, 360))
+	setup_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	setup_lbl.clip_text = false
+
+
+static func commas(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+func set_score(score: int, info: String) -> void:
+	score_lbl.text = commas(score)
+	info_lbl.text = info
+
+
+func message(top: String, bottom := "", secs := 2.0) -> void:
+	msg_lbl.text = top
+	msg_sub.text = bottom
+	msg_time = secs
+
+
+func show_attract(on: bool, hi: int = 0, last: int = -1) -> void:
+	attract.visible = on
+	if on:
+		hi_lbl.text = "HIGH SCORE " + commas(hi)
+		last_lbl.text = ("LAST GAME " + commas(last)) if last >= 0 else ""
+
+
+func show_setup(on: bool, text := "") -> void:
+	setup.visible = on
+	setup_lbl.text = text
+
+
+func tick(delta: float) -> void:
+	clock += delta
+	if msg_time > 0.0:
+		msg_time -= delta
+	var showing := msg_time > 0.0
+	msg_lbl.visible = showing
+	msg_sub.visible = showing
+	score_lbl.visible = not showing
+	info_lbl.visible = not showing
+	press_lbl.visible = fmod(clock, 1.0) < 0.62

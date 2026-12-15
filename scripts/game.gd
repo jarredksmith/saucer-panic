@@ -1,0 +1,746 @@
+class_name Game
+extends Node
+## Rules, scoring and game flow for Saucer Panic.
+
+enum { ATTRACT, PLAY, BONUS, OVER, SETUP }
+
+const BALLS_PER_GAME := 3
+const SAVE_PATH := "user://saucer_panic.cfg"
+const SETUP_STEPS := [
+	["flip_l", "LEFT FLIPPER"], ["flip_r", "RIGHT FLIPPER"], ["launch", "LAUNCH BALL"],
+	["start", "START GAME"], ["nudge_l", "NUDGE LEFT"], ["nudge_r", "NUDGE RIGHT"],
+]
+
+var table: Dictionary
+var phys: PinPhysics
+var view: TableView
+var hud: Hud
+var sfx := {}
+var music: AudioStreamPlayer
+var bot := false
+var stats := {}
+
+var state := ATTRACT
+var state_time := 0.0
+var score := 0
+var high_score := 0
+var last_score := -1
+var ball_num := 1
+var bonus_x := 1
+var bumper_hits := 0
+var ramps_ball := 0
+var hits_ball := 0
+var lanes := [false, false, false]
+var drops := [false, false, false]
+var stands := {"l": false, "r": false}
+var earth := 0
+var saucer_hp := 3
+var wave := 1
+var multiball := false
+var x2_time := 0.0
+var ball_save := 0.0
+var save_armed := false
+var extra_balls := 0
+var extra_awarded := false
+var tilt_meter := 0.0
+var tilted := false
+var charge := 0.0
+var pending := 0
+var auto_queue := 0
+var auto_timer := 0.0
+var held: PinPhysics.Ball = null
+var hold_time := 0.0
+var start_mb_on_release := false
+var combo_side := ""
+var combo_time := 0.0
+var combo_n := 0
+var skill_time := 0.0
+var skill_lane := 1
+var spin_left := 0
+var spin_timer := 0.0
+var bonus_total := 0
+var knock_cool := 0.0
+
+var setup_step := 0
+var setup_cool := 0.0
+var setup_map := {}
+var any_hold := 0.0
+var joy_down := 0
+var bot_press := [0.0, 0.0]
+
+
+func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
+	table = t
+	phys = p
+	view = v
+	hud = h
+	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
+			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus"]:
+		var pl := AudioStreamPlayer.new()
+		pl.stream = load("res://assets/sfx/%s.wav" % n)
+		pl.volume_db = -4.0
+		add_child(pl)
+		sfx[n] = pl
+	music = AudioStreamPlayer.new()
+	var ms = load("res://assets/music/theme.mp3")
+	if ms is AudioStreamMP3:
+		ms.loop = true
+	music.stream = ms
+	music.volume_db = -14.0
+	add_child(music)
+	_load_save()
+	_enter_attract()
+
+
+func play(n: String) -> void:
+	if sfx.has(n):
+		sfx[n].play()
+
+
+# ------------------------------------------------------------------ save data
+func _load_save() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return
+	high_score = int(cf.get_value("scores", "high", 0))
+	var m = cf.get_value("input", "map", {})
+	if m is Dictionary and not m.is_empty():
+		setup_map = m
+		_apply_map()
+
+
+func _save() -> void:
+	var cf := ConfigFile.new()
+	cf.load(SAVE_PATH)
+	cf.set_value("scores", "high", high_score)
+	cf.set_value("input", "map", setup_map)
+	cf.save(SAVE_PATH)
+
+
+func _apply_map() -> void:
+	for action in setup_map:
+		if not InputMap.has_action(action):
+			continue
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, ev)
+		var d: Dictionary = setup_map[action]
+		if d.get("type", "") == "btn":
+			var e := InputEventJoypadButton.new()
+			e.device = -1
+			e.button_index = int(d["index"])
+			InputMap.action_add_event(action, e)
+		elif d.get("type", "") == "axis":
+			var e := InputEventJoypadMotion.new()
+			e.device = -1
+			e.axis = int(d["index"])
+			e.axis_value = float(d["sign"])
+			InputMap.action_add_event(action, e)
+		elif d.get("type", "") == "key":
+			var e := InputEventKey.new()
+			e.physical_keycode = int(d["index"])
+			InputMap.action_add_event(action, e)
+
+
+# ------------------------------------------------------------------ states
+func _enter_attract() -> void:
+	state = ATTRACT
+	state_time = 0.0
+	hud.show_attract(true, high_score, last_score)
+	hud.show_setup(false)
+	for b in phys.balls.duplicate():
+		phys.remove_ball(b)
+	phys.flippers_enabled = true
+	view.set_beam(false)
+	view.saucer_reset()
+	music.volume_db = -22.0
+	if not music.playing and music.stream:
+		music.play()
+
+
+func start_game() -> void:
+	state = PLAY
+	score = 0
+	ball_num = 1
+	wave = 1
+	saucer_hp = 3
+	earth = 0
+	extra_balls = 0
+	extra_awarded = false
+	multiball = false
+	x2_time = 0.0
+	stands = {"l": false, "r": false}
+	held = null
+	pending = 0
+	auto_queue = 0
+	for b in phys.balls.duplicate():
+		phys.remove_ball(b)
+	_reset_drops()
+	view.saucer_reset()
+	hud.show_attract(false)
+	hud.message("SAUCER PANIC", "DEFEND THE EARTH", 2.0)
+	music.volume_db = -14.0
+	if not music.playing and music.stream:
+		music.play()
+	play("start")
+	_start_ball()
+
+
+func _start_ball() -> void:
+	state = PLAY
+	bonus_x = 1
+	bumper_hits = 0
+	ramps_ball = 0
+	hits_ball = 0
+	lanes = [false, false, false]
+	tilted = false
+	tilt_meter = 0.0
+	phys.flippers_enabled = true
+	ball_save = 0.0
+	save_armed = true
+	combo_n = 0
+	combo_time = 0.0
+	skill_lane = randi() % 3
+	skill_time = 0.0
+	spin_left = 0
+	_serve(false)
+
+
+func _serve(auto: bool) -> void:
+	pending += 1
+	if auto:
+		auto_queue += 1
+
+
+func _end_ball() -> void:
+	state = BONUS
+	state_time = 0.0
+	x2_time = 0.0
+	bonus_total = 0 if tilted else (bumper_hits * 100 + ramps_ball * 2500 + hits_ball * 10000 + 1000) * bonus_x
+	hud.message("BONUS %dX" % bonus_x, Hud.commas(bonus_total), 2.6)
+	play("bonus")
+
+
+func _after_bonus() -> void:
+	score += bonus_total
+	if extra_balls > 0:
+		extra_balls -= 1
+		hud.message("SHOOT AGAIN", "", 1.6)
+		_start_ball()
+		return
+	ball_num += 1
+	if ball_num > BALLS_PER_GAME:
+		state = OVER
+		state_time = 0.0
+		last_score = score
+		if score > high_score:
+			high_score = score
+			hud.message("NEW HIGH SCORE", Hud.commas(score), 4.5)
+			play("extra")
+		else:
+			hud.message("GAME OVER", Hud.commas(score), 4.5)
+		_save()
+	else:
+		_start_ball()
+
+
+func add(n: int) -> void:
+	if tilted or state != PLAY:
+		return
+	score += n * (2 if x2_time > 0.0 else 1)
+
+
+func _count(key: String) -> void:
+	stats[key] = int(stats.get(key, 0)) + 1
+
+
+# ------------------------------------------------------------------ main tick
+func tick(dt: float) -> void:
+	state_time += dt
+	hud.tick(dt)
+	if state == SETUP:
+		setup_cool = maxf(0.0, setup_cool - dt)
+		view.update(phys, dt, 0.0)
+		return
+
+	_read_input(dt)
+	phys.step(dt)
+	for ev in phys.events:
+		_handle(ev)
+	phys.events.clear()
+
+	match state:
+		ATTRACT:
+			if any_hold > 3.0:
+				_begin_setup()
+			elif Input.is_action_just_pressed("start") or bot:
+				start_game()
+		PLAY:
+			_play_tick(dt)
+		BONUS:
+			if state_time > 2.7:
+				_after_bonus()
+		OVER:
+			if state_time > 4.6:
+				_enter_attract()
+
+	_update_lamps()
+	view.update(phys, dt, charge)
+	var info := "BALL %d/%d  BONUS %dX" % [mini(ball_num, BALLS_PER_GAME), BALLS_PER_GAME, bonus_x]
+	if x2_time > 0.0:
+		info += "  2X SCORE"
+	if state == ATTRACT:
+		info = "HIGH " + Hud.commas(high_score)
+	hud.set_score(score, info)
+
+
+func _read_input(dt: float) -> void:
+	var fl := Input.is_action_pressed("flip_l")
+	var fr := Input.is_action_pressed("flip_r")
+	if bot:
+		fl = bot_press[0] > 0.0
+		fr = bot_press[1] > 0.0
+		_bot(dt)
+	if fl and not phys.flippers[0].pressed and phys.flippers_enabled:
+		play("flipper")
+		_rotate_lanes(-1)
+	if fr and not phys.flippers[1].pressed and phys.flippers_enabled:
+		play("flipper")
+		_rotate_lanes(1)
+	phys.flippers[0].pressed = fl
+	phys.flippers[1].pressed = fr
+	if joy_down > 0 and state == ATTRACT:
+		any_hold += dt
+	else:
+		any_hold = 0.0
+
+	if state != PLAY:
+		charge = 0.0
+		return
+	# plunger
+	if Input.is_action_pressed("launch") and phys.lane_ball() != null:
+		charge = minf(1.0, charge + dt / 0.9)
+	elif charge > 0.0:
+		if phys.launch(charge):
+			play("launch")
+			_launched()
+		charge = 0.0
+	# nudging
+	if not tilted:
+		var nd := Vector2.ZERO
+		if Input.is_action_just_pressed("nudge_l"):
+			nd = Vector2(5.5, -2.5)
+		elif Input.is_action_just_pressed("nudge_r"):
+			nd = Vector2(-5.5, -2.5)
+		if nd != Vector2.ZERO:
+			phys.nudge(nd)
+			tilt_meter += 1.0
+			if tilt_meter > 2.6:
+				tilted = true
+				phys.flippers_enabled = false
+				ball_save = 0.0
+				hud.message("TILT", "", 3.0)
+				play("tilt")
+	tilt_meter = maxf(0.0, tilt_meter - dt * 0.7)
+
+
+func _launched() -> void:
+	if save_armed:
+		save_armed = false
+		ball_save = 12.0
+		skill_time = 5.0
+
+
+func _play_tick(dt: float) -> void:
+	x2_time = maxf(0.0, x2_time - dt)
+	ball_save = maxf(0.0, ball_save - dt)
+	combo_time = maxf(0.0, combo_time - dt)
+	skill_time = maxf(0.0, skill_time - dt)
+	knock_cool = maxf(0.0, knock_cool - dt)
+	# serve queued balls when the plunger lane is clear
+	if pending > 0 and phys.lane_ball() == null:
+		pending -= 1
+		var pp: Array = table["plunger"]
+		phys.add_ball(Vector2(pp[0], pp[1]))
+		auto_timer = 0.7
+	if auto_queue > 0 and phys.lane_ball() != null:
+		auto_timer -= dt
+		if auto_timer <= 0.0:
+			auto_timer = 0.5
+			if phys.launch(0.85):
+				auto_queue -= 1
+				play("launch")
+				_launched()
+	# spinner scoring
+	if spin_left > 0:
+		spin_timer -= dt
+		if spin_timer <= 0.0:
+			spin_timer = 0.06
+			spin_left -= 1
+			add(500)
+			play("spinner")
+	# ball held in the saucer scoop
+	if held != null:
+		hold_time -= dt
+		if hold_time <= 0.0:
+			_release_held()
+
+
+# ------------------------------------------------------------------ events
+func _handle(ev: Array) -> void:
+	var kind: String = ev[0]
+	var id: String = ev[1]
+	var val: float = ev[2]
+	var ball: PinPhysics.Ball = ev[3]
+	_count(kind + (":" + id if id != "" else ""))
+	if state == ATTRACT:
+		return
+	match kind:
+		"bumper":
+			bumper_hits += 1
+			add(1000 + 250 * (wave - 1))
+			view.bumper_hit(int(id))
+			play("bumper")
+		"sling":
+			add(500)
+			view.sling_hit(id.substr(6))
+			play("sling")
+		"target":
+			if id.begins_with("drop"):
+				_drop_hit(int(id.substr(4)))
+			else:
+				_stand_hit(id.substr(6))
+		"sensor":
+			_sensor(id, val, ball)
+		"ramp_enter":
+			play("ramp")
+		"ramp_exit":
+			_ramp_made(id)
+		"drain":
+			_drain(ball)
+		"knock":
+			pass
+
+
+func _drop_hit(i: int) -> void:
+	if drops[i]:
+		return
+	drops[i] = true
+	phys.set_kind_active("drop%d" % i, false)
+	view.set_drop(i, true)
+	view.set_beam(true)
+	add(5000)
+	play("drop")
+	if drops[0] and drops[1] and drops[2]:
+		add(25000)
+		hud.message("SHIELD DOWN", "HIT THE SAUCER", 1.8)
+		view.flash()
+
+
+func _reset_drops() -> void:
+	for i in range(3):
+		drops[i] = false
+		phys.set_kind_active("drop%d" % i, true)
+		view.set_drop(i, false)
+	view.set_beam(false)
+	# never leave a ball sealed inside the pocket
+	var ej: Array = table["scoop_eject"]
+	var n := 0
+	for b in phys.balls:
+		if b.state == PinPhysics.FREE and b.pos.x > -2.9 and b.pos.x < 1.5 and b.pos.y > 13.4 and b.pos.y < 17.6:
+			phys.release(b, Vector2(ej[0] + n * 1.2 - 0.6, ej[1] + 0.2), Vector2(randf_range(-4, 4), 14.0))
+			n += 1
+
+
+func _stand_hit(side: String) -> void:
+	add(5000)
+	play("target")
+	view.stand_hit(side)
+	if x2_time > 0.0:
+		return
+	stands[side] = true
+	if stands["l"] and stands["r"]:
+		stands = {"l": false, "r": false}
+		x2_time = 25.0
+		hud.message("2X SCORING", "25 SECONDS", 1.8)
+		play("jackpot")
+		view.flash()
+
+
+func _rotate_lanes(dirn: int) -> void:
+	if state != PLAY:
+		return
+	if dirn > 0:
+		lanes = [lanes[2], lanes[0], lanes[1]]
+	else:
+		lanes = [lanes[1], lanes[2], lanes[0]]
+
+
+func _sensor(id: String, speed: float, ball: PinPhysics.Ball) -> void:
+	if id.begins_with("lane"):
+		var i := int(id.substr(4))
+		play("lane")
+		add(3000)
+		if skill_time > 0.0:
+			if i == skill_lane:
+				add(25000)
+				hud.message("SKILL SHOT", "25,000", 1.6)
+				play("jackpot")
+			skill_time = 0.0
+		lanes[i] = true
+		if lanes[0] and lanes[1] and lanes[2]:
+			lanes = [false, false, false]
+			if bonus_x < 5:
+				bonus_x += 1
+			add(10000)
+			hud.message("BONUS %dX" % bonus_x, "", 1.4)
+			for j in range(3):
+				view.flash_lamp("lane%d" % j, 1.0)
+	elif id.begins_with("inlane"):
+		add(2000)
+		view.flash_lamp(id, 0.5)
+		play("lane")
+	elif id.begins_with("outlane"):
+		add(5000)
+		view.flash_lamp(id, 1.0)
+	elif id.begins_with("orbit"):
+		if ball.vel.y < -4.0 and ball.age > 2.0:
+			add(7500)
+			view.flash_lamp(id, 0.8)
+			play("target")
+			_earth()
+	elif id == "spinner":
+		spin_left = mini(spin_left + clampi(int(speed / 7.0), 1, 12), 30)
+		view.spin(speed * 0.7 * (-1.0 if ball.vel.y < 0.0 else 1.0))
+	elif id == "scoop":
+		_scoop(ball)
+
+
+func _earth() -> void:
+	earth += 1
+	if earth >= 5:
+		earth = 0
+		for j in range(5):
+			view.flash_lamp("earth%d" % j, 1.5)
+		if not extra_awarded:
+			extra_awarded = true
+			extra_balls += 1
+			hud.message("EXTRA BALL", "EARTH DEFENDED", 2.2)
+			play("extra")
+		else:
+			add(100000)
+			hud.message("EARTH DEFENDED", "100,000", 2.0)
+			play("jackpot")
+
+
+func _ramp_made(side: String) -> void:
+	ramps_ball += 1
+	if combo_time > 0.0 and combo_side != side:
+		combo_n += 1
+	else:
+		combo_n = 1
+	combo_side = side
+	combo_time = 6.0
+	view.flash_lamp("ramp_" + side, 0.8)
+	if multiball:
+		var jp := 75000 * wave
+		add(jp)
+		hud.message("JACKPOT", Hud.commas(jp), 1.6)
+		play("jackpot")
+		view.flash()
+	else:
+		var v := 10000 * combo_n
+		add(v)
+		hud.message("ROCKET RAMP" if combo_n == 1 else "%dX COMBO" % combo_n, Hud.commas(v), 1.3)
+		play("target")
+	_earth()
+
+
+func _scoop(ball: PinPhysics.Ball) -> void:
+	var sc: Array = table["scoop"]
+	if held != null or state != PLAY:
+		var ej: Array = table["scoop_eject"]
+		if drops[0] or drops[1] or drops[2]:
+			return
+		phys.release(ball, Vector2(ej[0], ej[1]), Vector2(randf_range(-4, 4), 14.0))
+		return
+	phys.hold(ball, Vector2(sc[0], sc[1]))
+	held = ball
+	start_mb_on_release = false
+	var all_down: bool = drops[0] and drops[1] and drops[2]
+	hits_ball += 1
+	if multiball:
+		var sj := 150000 * wave
+		add(sj)
+		hold_time = 1.3
+		hud.message("SUPER JACKPOT", Hud.commas(sj), 1.8)
+		play("jackpot")
+		view.saucer_hit()
+		return
+	var v := 50000 * wave * (2 if all_down else 1)
+	add(v)
+	saucer_hp -= 1
+	if saucer_hp <= 0:
+		hold_time = 2.6
+		start_mb_on_release = true
+		view.saucer_destroy()
+		play("explode")
+		hud.message("SAUCER DESTROYED", Hud.commas(v), 2.4)
+	else:
+		hold_time = 1.5
+		view.saucer_hit()
+		play("saucer_hit")
+		hud.message("DIRECT HIT", Hud.commas(v), 1.5)
+
+
+func _release_held() -> void:
+	var ej: Array = table["scoop_eject"]
+	var b := held
+	held = null
+	_reset_drops()
+	if phys.balls.has(b):
+		phys.release(b, Vector2(ej[0], ej[1]), Vector2(randf_range(-5, 5), 16.0))
+	if start_mb_on_release:
+		start_mb_on_release = false
+		multiball = true
+		ball_save = 14.0
+		_serve(true)
+		_serve(true)
+		hud.message("MULTIBALL", "RAMPS SCORE JACKPOTS", 2.4)
+		play("multiball")
+		view.flash()
+
+
+func _drain(ball: PinPhysics.Ball) -> void:
+	phys.remove_ball(ball)
+	if state != PLAY:
+		return
+	play("drain")
+	if ball_save > 0.0 and not tilted:
+		_serve(true)
+		hud.message("BALL SAVED", "", 1.3)
+		return
+	var left := phys.balls.size() + pending
+	if multiball and left <= 1:
+		multiball = false
+		wave += 1
+		saucer_hp = 3
+		view.saucer_reset()
+		hud.message("WAVE %d INCOMING" % wave, "", 2.0)
+	if left == 0:
+		_end_ball()
+
+
+# ------------------------------------------------------------------ lamps
+func _update_lamps() -> void:
+	if state == ATTRACT:
+		var n := view.lamp_mode.size()
+		var k := int(state_time * 9.0)
+		for i in range(n):
+			view.lamp_mode[i] = 1 if (i + k) % 4 == 0 else 0
+		return
+	for i in range(3):
+		var m := 1 if lanes[i] else 0
+		if skill_time > 0.0 and i == skill_lane:
+			m = 3
+		view.set_lamp("lane%d" % i, m)
+		view.set_lamp("hit%d" % i, 1 if (3 - saucer_hp) > i else 0)
+	for i in range(5):
+		view.set_lamp("earth%d" % i, 1 if i < earth else (2 if i == earth else 0))
+	for n in range(2, 6):
+		view.set_lamp("bx%d" % n, 1 if bonus_x >= n else 0)
+	var open: bool = drops[0] or drops[1] or drops[2]
+	view.set_lamp("saucer", 3 if multiball else (2 if open else 1))
+	for s in ["l", "r"]:
+		view.set_lamp("stand_" + s, 3 if x2_time > 0.0 else (1 if stands[s] else 2))
+		var rm := 1
+		if multiball:
+			rm = 3
+		elif combo_time > 0.0 and combo_side != s:
+			rm = 2
+		view.set_lamp("ramp_" + s, rm)
+		view.set_lamp("orbit_" + s, 1)
+		view.set_lamp("inlane_" + s, 0)
+		view.set_lamp("outlane_" + s, 0)
+	view.set_lamp("extra", 1 if extra_balls > 0 else 0)
+	view.set_lamp("again", 2 if ball_save > 0.0 else (1 if extra_balls > 0 else 0))
+
+
+# ------------------------------------------------------------------ button setup
+func _begin_setup() -> void:
+	state = SETUP
+	setup_step = 0
+	setup_cool = 0.8
+	any_hold = 0.0
+	setup_map = {}
+	hud.show_attract(false)
+	_setup_prompt()
+
+
+func _setup_prompt() -> void:
+	if setup_step >= SETUP_STEPS.size():
+		_apply_map()
+		_save()
+		_enter_attract()
+		return
+	var s: Array = SETUP_STEPS[setup_step]
+	hud.show_setup(true, "PRESS THE BUTTON FOR\n\n%s\n\n\n(%d OF %d)\n\nESC OR WAIT 10 SEC\nTO SKIP THIS ONE" % [
+		s[1], setup_step + 1, SETUP_STEPS.size()])
+	state_time = 0.0
+
+
+func _setup_take(d: Dictionary) -> void:
+	if not d.is_empty():
+		for k in setup_map:
+			if setup_map[k] == d:
+				return   # already used for another action
+		setup_map[SETUP_STEPS[setup_step][0]] = d
+		play("target")
+	setup_step += 1
+	setup_cool = 0.45
+	_setup_prompt()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		joy_down = maxi(0, joy_down + (1 if event.pressed else -1))
+	if state == ATTRACT and event is InputEventKey and event.pressed and event.physical_keycode == KEY_M:
+		_begin_setup()
+		return
+	if state != SETUP or setup_cool > 0.0:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		_setup_take({"type": "btn", "index": event.button_index})
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.7:
+		_setup_take({"type": "axis", "index": event.axis, "sign": signf(event.axis_value)})
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_ESCAPE:
+			_setup_take({})
+		else:
+			_setup_take({"type": "key", "index": event.physical_keycode})
+
+
+func _process(_dt: float) -> void:
+	if state == SETUP and state_time > 10.0:
+		_setup_take({})
+
+
+# ------------------------------------------------------------------ test bot
+func _bot(dt: float) -> void:
+	bot_press[0] = maxf(0.0, bot_press[0] - dt)
+	bot_press[1] = maxf(0.0, bot_press[1] - dt)
+	for b in phys.balls:
+		if b.state != PinPhysics.FREE:
+			continue
+		for i in range(2):
+			var f: PinPhysics.Flipper = phys.flippers[i]
+			var dx := (b.pos.x - f.pivot.x) * f.sgn
+			if dx > 0.4 and dx < 3.1 and b.pos.y > 33.6 and b.pos.y < 36.6 and b.vel.y > -4.0 and bot_press[i] <= 0.0:
+				if randf() < 0.5:
+					bot_press[i] = 0.16
+	if state == PLAY and phys.lane_ball() != null and auto_queue == 0:
+		var lb := phys.lane_ball()
+		if lb.pos.y > 36.3 and absf(lb.vel.y) < 1.0:
+			if phys.launch(randf_range(0.3, 1.0)):
+				_launched()
+				_count("launch")
