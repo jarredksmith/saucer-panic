@@ -7,6 +7,7 @@ extends Node2D
 ##
 ## Optional arguments (after `--`):
 ##   --rotate=0|90|270   force a rotation        --windowed   don't go fullscreen
+##   --fill=0|1          stretch the picture to cover the whole screen
 ##   --sim=SECONDS       headless self-play test --shot=FILE  save a screenshot and quit
 ##   --play              with --shot, capture a game in progress instead of the title screen
 
@@ -21,6 +22,7 @@ var phys: PinPhysics
 var rotate_deg := -1      # -1 = automatic
 var args := {}
 var frames := 0
+var fill := false     # stretch to cover the screen, for panels fed a signal of another shape
 
 
 func _ready() -> void:
@@ -33,6 +35,12 @@ func _ready() -> void:
 	rotate_deg = int(cf.get_value("display", "rotate", -1))
 	var fullscreen: bool = cf.get_value("display", "fullscreen", on_pi)
 	var fancy: bool = cf.get_value("display", "glow", not on_pi)
+	fill = cf.get_value("display", "fill", on_pi)
+	if args.has("fill"):
+		fill = args["fill"] != "0"
+	if not cf.has_section_key("display", "fill"):
+		cf.set_value("display", "fill", fill)
+		cf.save(SETTINGS)
 	if not FileAccess.file_exists(SETTINGS):
 		cf.set_value("display", "rotate", rotate_deg)
 		cf.set_value("display", "fullscreen", fullscreen)
@@ -121,6 +129,16 @@ func _layout() -> void:
 	screen.position = win * 0.5
 	screen.rotation_degrees = rot
 	screen.scale = Vector2(k, k)
+	if fill:
+		# Cover the whole screen even if that means uneven scaling. A 1024x600
+		# panel that only accepts a 1024x768 signal squeezes it back to the right
+		# shape, so filling the signal is what makes the picture correct on the glass.
+		if rot == 90 or rot == 270:
+			screen.scale = Vector2(win.y / VW, win.x / VH)
+		else:
+			screen.scale = Vector2(win.x / VW, win.y / VH)
+	print("display: screen=%s window=%s rotate=%d fill=%s scale=%s" % [
+		DisplayServer.screen_get_size(), win, rot, fill, screen.scale])
 
 
 func _physics_process(delta: float) -> void:

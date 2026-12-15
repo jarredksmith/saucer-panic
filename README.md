@@ -50,7 +50,11 @@ to press each button in turn: left flipper, right flipper, launch, start, nudge 
 nudge right. Wait 10 seconds to skip one you did not wire.
 
 **Speed.** On the Pi the game turns off bloom and anti-aliasing by default. Settings live in
-`~/.local/share/godot/app_userdata/Saucer Panic/settings.cfg` (`rotate`, `fullscreen`, `glow`).
+`~/.local/share/godot/app_userdata/Saucer Panic/settings.cfg` (`rotate`, `fullscreen`, `glow`, `fill`).
+
+**Screen shape.** Some 7" 1024x600 panels only accept a 1024x768 signal and squeeze it to fit.
+On the Pi the game stretches itself to cover the whole signal (`fill=true`), which comes out
+the right shape on such a panel. Set `fill=false` if your picture looks stretched instead.
 
 ## Rules
 
