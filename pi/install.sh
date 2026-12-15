@@ -2,7 +2,7 @@
 # Sets up Saucer Panic on a Raspberry Pi 4 running 64-bit Raspberry Pi OS (desktop).
 # Run from inside the cloned repo:  bash pi/install.sh
 set -e
-VER=4.4.1-stable
+VER=4.8-stable
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$HOME/godot/Godot_v${VER}_linux.arm64"
 
@@ -17,12 +17,13 @@ if [ ! -x "$BIN" ]; then
   unzip -o -q /tmp/godot.zip -d "$HOME/godot"
   chmod +x "$BIN"
 fi
+rm -rf "$REPO/.godot"
 echo "Importing game assets (first time takes a minute)..."
 "$BIN" --headless --path "$REPO" --import >/dev/null 2>&1 || true
 
 cat > "$REPO/pi/run.sh" <<RUN
 #!/bin/bash
-exec "$BIN" --path "$REPO" --rendering-driver opengl3_es "\$@"
+exec "$BIN" --path "$REPO" "\$@"
 RUN
 chmod +x "$REPO/pi/run.sh"
 
