@@ -32,6 +32,7 @@ var table_index := 0
 var view_mode := 0
 var switching := false
 var backbox: Backbox
+var compact := false   # score lives on the backbox display, so the main screen shows only the table
 
 
 func _ready() -> void:
@@ -115,6 +116,13 @@ func load_table(index: int) -> void:
 	game.table_change.connect(_on_table_change, CONNECT_DEFERRED)
 	game.view_change.connect(_on_view_change)
 	switching = false
+	_apply_compact()
+
+
+func _apply_compact() -> void:
+	hud.compact = compact
+	view.compact = compact
+	view.set_view(view_mode)
 
 
 func _save_choice() -> void:
@@ -202,6 +210,12 @@ func _process(_delta: float) -> void:
 	frames += 1
 	if not switching and is_instance_valid(game) and is_instance_valid(hud):
 		backbox.update(_delta, table_index, game, hud)
+		var want := backbox.linked
+		if args.has("compact"):
+			want = int(args["compact"]) != 0
+		if want != compact:
+			compact = want
+			_apply_compact()
 	if args.has("shot"):
 		if args.has("play") and frames == 5:
 			game.bot = true

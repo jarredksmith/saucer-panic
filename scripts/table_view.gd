@@ -46,6 +46,7 @@ var theme: Dictionary = {}
 var env: Environment
 var pf_mat: StandardMaterial3D
 var view_mode := 0
+var compact := false    # no score panel on screen: frame the table to use the full height
 var toy_kind := "saucer"
 var toy_sign: MeshInstance3D
 var toy_sign_mat: StandardMaterial3D
@@ -236,19 +237,19 @@ func set_view(mode: int) -> void:
 	match view_mode:
 		0:
 			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-			cam.fov = 33.0
+			cam.fov = 31.8 if compact else 33.0
 			cam.position = Vector3(0.0, 58.0, 57.0)
-			cam.look_at(Vector3(0.0, 0.0, 21.3), Vector3.UP)
+			cam.look_at(Vector3(0.0, 0.0, 20.4 if compact else 21.3), Vector3.UP)
 		1:
 			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-			cam.size = 43.6
-			cam.position = Vector3(0.0, 90.0, 18.3)
+			cam.size = 42.0 if compact else 43.6
+			cam.position = Vector3(0.0, 90.0, 20.5 if compact else 18.3)
 			cam.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		2:
 			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-			cam.fov = 44.0
+			cam.fov = 43.0 if compact else 44.0
 			cam.position = Vector3(0.0, 30.0, 61.0)
-			cam.look_at(Vector3(0.0, 0.0, 15.0), Vector3.UP)
+			cam.look_at(Vector3(0.0, 0.0, 17.6 if compact else 15.0), Vector3.UP)
 
 
 func _playfield() -> void:

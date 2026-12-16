@@ -11,6 +11,11 @@ carries the scores, so there is no Wi-Fi to set up. `pi/play.sh` starts a small 
 (`pi/backbox_bridge.py`) that passes the game's score lines to the display. The game runs
 the same with no display plugged in.
 
+While a display is plugged in, the game drops the score panel from the top of the main screen and
+frames the table to use the full height. Messages still drop in at the top for a couple of seconds.
+Unplug the display and the score panel comes back. To force it either way, start the game with
+`--compact=1` or `--compact=0`.
+
 ## Flashing
 
 Flash `saucer-panic-backbox.bin` at address **0x0** (chip: ESP32). This replaces whatever is on

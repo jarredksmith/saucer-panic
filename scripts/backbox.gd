@@ -10,6 +10,8 @@ var udp := PacketPeerUDP.new()
 var last_line := ""
 var last_msg := -1
 var resend := 0.0
+var linked := false      # the bridge says a display is plugged in
+var quiet := 0.0
 
 
 func _ready() -> void:
@@ -17,6 +19,14 @@ func _ready() -> void:
 
 
 func update(delta: float, table_index: int, game: Game, hud: Hud) -> void:
+	# the bridge answers each packet with "1" (display plugged in) or "0"
+	quiet += delta
+	while udp.get_available_packet_count() > 0:
+		var reply := udp.get_packet()
+		linked = reply.size() > 0 and reply[0] == 49
+		quiet = 0.0
+	if quiet > 4.0:
+		linked = false
 	if game == null or hud == null:
 		return
 	var line := "S,%d,%d,%d,%d,%d,%d" % [table_index, game.state, game.score, game.ball_num, game.bonus_x,

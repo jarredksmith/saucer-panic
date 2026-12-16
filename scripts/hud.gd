@@ -22,6 +22,9 @@ var setup: Control
 var setup_lbl: Label
 var clock := 0.0
 var pick_lbl: Label
+var panel: ColorRect
+var edge: ColorRect
+var compact := false    # the backbox display is showing the score: keep the top of the screen clear
 
 
 func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -50,7 +53,7 @@ func build(table: Dictionary = {}) -> void:
 	dmd_font = load("res://assets/fonts/PressStart2P.ttf")
 	title_font = load("res://assets/fonts/Bungee.ttf")
 
-	var panel := ColorRect.new()
+	panel = ColorRect.new()
 	panel.color = Color(0.03, 0.015, 0.0)
 	panel.position = Vector2.ZERO
 	panel.size = Vector2(W, DMD_H)
@@ -69,7 +72,7 @@ func build(table: Dictionary = {}) -> void:
 	dots.size = Vector2(W, DMD_H)
 	dots.modulate = Color(0, 0, 0, 0.55)
 	panel.add_child(dots)
-	var edge := ColorRect.new()
+	edge = ColorRect.new()
 	edge.color = Color(0.9, 0.7, 0.2)
 	edge.position = Vector2(0, DMD_H)
 	edge.size = Vector2(W, 3)
@@ -180,4 +183,8 @@ func tick(delta: float) -> void:
 	msg_sub.visible = showing
 	score_lbl.visible = not showing
 	info_lbl.visible = not showing
+	# with a backbox display the panel only drops in for messages
+	panel.visible = showing or not compact
+	edge.visible = panel.visible
+	panel.modulate.a = 0.88 if compact else 1.0
 	press_lbl.visible = fmod(clock, 1.0) < 0.62

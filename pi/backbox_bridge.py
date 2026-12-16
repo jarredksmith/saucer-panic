@@ -77,7 +77,12 @@ def main():
         ready, _, _ = select.select([sock], [], [], 0.5)
         if not ready:
             continue
-        data, _ = sock.recvfrom(256)
+        data, sender = sock.recvfrom(256)
+        # tell the game whether a display is there, so it can free the score area on the main screen
+        try:
+            sock.sendto(b"1" if fd is not None else b"0", sender)
+        except OSError:
+            pass
         if fd is None:
             continue
         try:
