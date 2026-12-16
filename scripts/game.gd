@@ -59,6 +59,7 @@ var hold_time := 0.0
 var quit_hold := 0.0       # how long Start and Launch have been held together
 var start_tap := false
 const QUIT_SECS := 2.0
+const TILT_ENABLED := false      # no tilt penalty: nudge as much as you like
 var start_mb_on_release := false
 var combo_side := ""
 var combo_time := 0.0
@@ -222,6 +223,24 @@ func _apply_map() -> void:
 			var e := InputEventKey.new()
 			e.physical_keycode = int(d["index"])
 			InputMap.action_add_event(action, e)
+	_fix_nudge()
+
+
+## A cabinet with four buttons has no nudge buttons. Drop any joypad nudge binding that was
+## skipped in setup (leaving the default) or that shares a button with a flipper, launch or start,
+## so pressing those never shoves the table.
+func _fix_nudge() -> void:
+	var used := {}
+	for action in ["flip_l", "flip_r", "launch", "start"]:
+		if InputMap.has_action(action):
+			for ev in InputMap.action_get_events(action):
+				if ev is InputEventJoypadButton:
+					used[ev.button_index] = true
+	for action in ["nudge_l", "nudge_r"]:
+		for ev in InputMap.action_get_events(action):
+			var joy: bool = ev is InputEventJoypadButton or ev is InputEventJoypadMotion
+			if joy and (not setup_map.has(action) or (ev is InputEventJoypadButton and used.has(ev.button_index))):
+				InputMap.action_erase_event(action, ev)
 
 
 # ------------------------------------------------------------------ states
@@ -481,7 +500,7 @@ func _read_input(dt: float) -> void:
 		if nd != Vector2.ZERO:
 			phys.nudge(nd)
 			tilt_meter += 1.0
-			if tilt_meter > 2.6:
+			if TILT_ENABLED and tilt_meter > 2.6:
 				tilted = true
 				phys.flippers_enabled = false
 				ball_save = 0.0

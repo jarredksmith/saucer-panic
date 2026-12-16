@@ -80,7 +80,7 @@ the right shape on such a panel. Set `fill=false` if your picture looks stretche
   rotate the lit lanes. The flashing lane after a plunge is the Skill Shot.
 - **2X targets.** Hit both yellow targets for 25 seconds of double scoring.
 - **Orbits and spinner.** The left orbit runs through the spinner.
-- Ball save runs for 12 seconds after each launch. Three nudges in a row will tilt.
+- Ball save runs for 12 seconds after each launch. There is no tilt penalty.
 
 ## Rules: The Backrooms
 
@@ -95,7 +95,7 @@ the right shape on such a panel. Set `fill=false` if your picture looks stretche
   shadow is worth triple.
 - **Vent.** The left ramp crawls back to the left flipper. Repeat it within 6 seconds for combos.
 - **A-L-O-N-E.** Ramps, orbits and noclips light letters. Spell it for an Extra Ball.
-- **R-U-N lanes**, ball save and tilt work as on Saucer Panic.
+- **R-U-N lanes**, and ball save work as on Saucer Panic.
 
 ## Rules: OKLAHOMA! Tornado Alley
 
