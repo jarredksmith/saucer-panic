@@ -25,8 +25,11 @@ if [ -z "$TOOL" ]; then
   echo "Could not install esptool, so the backbox was not updated. Run:  sudo apt install esptool"
   exit 0
 fi
-echo "Updating the backbox display (about 30 seconds)..."
-if timeout 180 $TOOL --chip esp32 --port "$PORT" --baud 460800 write_flash 0x10000 "$APP"; then
+echo "Updating the backbox display (about a minute)..."
+# --no-stub talks to the chip's built-in loader. The esptool package in Raspberry Pi OS is missing
+# the helper program it would otherwise upload first, so this is the way that works everywhere.
+flash() { timeout 240 $TOOL --chip esp32 --port "$PORT" --baud "$1" $2 write_flash 0x10000 "$APP"; }
+if flash 460800 --no-stub || flash 115200 --no-stub || flash 460800 ""; then
   echo "Backbox display updated."
 else
   echo "The update did not go through. The game will start anyway; the display keeps its old firmware."
