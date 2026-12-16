@@ -15,7 +15,8 @@ extends Node2D
 const VW := 600
 const VH := 1024
 const SETTINGS := "user://settings.cfg"
-const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json"]
+const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json",
+		"res://assets/tables/oklahoma/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D
@@ -219,6 +220,8 @@ func _process(_delta: float) -> void:
 	if args.has("shot"):
 		if args.has("play") and frames == 5:
 			game.bot = true
+		if args.has("ok") and frames == 8 and game.rules:
+			game.rules.debug(String(args["ok"]))
 		var wait := 520 if args.has("play") else 20
 		if args.has("frames"):
 			wait = int(args["frames"])
@@ -265,8 +268,15 @@ func _simulate(seconds: float) -> void:
 	var max_balls := 0
 	var t0 := Time.get_ticks_msec()
 	var prev_state := game.state
+	var forced := false
 	for i in range(steps):
 		game.tick(1.0 / 60.0)
+		if args.has("ok") and game.rules:      # jump every game into a given state, to test it
+			if game.state == Game.PLAY and not forced and phys.balls.size() > 0 and game.state_time > 3.0:
+				forced = true
+				game.rules.debug(String(args["ok"]))
+			elif game.state == Game.OVER:
+				forced = false
 		max_balls = maxi(max_balls, phys.balls.size())
 		if game.state == Game.OVER and prev_state != Game.OVER:
 			games += 1
@@ -320,7 +330,7 @@ func _shot_map() -> void:
 						if ev[0] in ["ramp_enter", "target", "bumper", "drain", "mover"]:
 							first = "%s %s" % [ev[0], id]
 						elif ev[0] == "sensor" and (id.begins_with("orbit") or id == "scoop" or id.begins_with("lane")
-								or id == "spinner" or id == "noclip"):
+								or id == "spinner" or id == "noclip" or id in ["oilhole", "tornado", "whale"]):
 							first = "sensor " + id
 					phys.events.clear()
 					if first != "" or not phys.balls.has(ball):

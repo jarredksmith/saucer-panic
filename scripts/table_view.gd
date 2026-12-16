@@ -58,6 +58,9 @@ var mover_node: Node3D
 var mover_hit_t := 0.0
 var ball_glows: Array[MeshInstance3D] = []
 var glow_col := Color(1.0, 0.5, 0.1)
+var ok_toys: OkToys           # the Oklahoma table's animated models
+var weather_tint := Color(1, 1, 1)
+var weather_lum := 1.0
 
 
 func p3(x: float, y: float, h: float = 0.0) -> Vector3:
@@ -461,8 +464,11 @@ func _targets() -> void:
 
 func _slings() -> void:
 	# printed plastics over each slingshot, flashing when they fire
-	var tex: Texture2D = _tex("sling", "res://assets/art/sling.jpg")
+	var tex_l: Texture2D = _tex("sling", "res://assets/art/sling.jpg")
 	for side in ["l", "r"]:
+		var tex: Texture2D = tex_l
+		if side == "r" and theme.has("sling_r"):
+			tex = load(String(theme["sling_r"]))
 		var pts: Array[Vector2] = []
 		for s in table["segs"]:
 			if s["k"] == "sling_" + side:
@@ -604,7 +610,12 @@ func _saucer() -> void:
 	var beam_col := _tc("beam", Color(0.25, 1.0, 0.2))
 	saucer = Node3D.new()
 	add_child(saucer)
-	if toy_kind == "exit":
+	if toy_kind == "oklahoma":
+		saucer_home = p3(sc[0], sc[1], 0.0)
+		ok_toys = OkToys.new()
+		add_child(ok_toys)
+		ok_toys.setup(self, table)
+	elif toy_kind == "exit":
 		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
 		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
 		var frame := _mat(Color(0.35, 0.25, 0.12), 0.1, 0.6)
@@ -880,7 +891,9 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	# centre toy
 	saucer_shake = maxf(0.0, saucer_shake - delta)
 	saucer_sink = move_toward(saucer_sink, 1.0 if saucer_dead else 0.0, delta * 0.9)
-	if toy_kind == "exit":
+	if toy_kind == "oklahoma":
+		ok_toys.update(delta)
+	elif toy_kind == "exit":
 		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
 		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05
 		saucer.position = saucer_home + Vector3(sin(clock * 55.0) * 0.08 * saucer_shake, 0, 0)
@@ -912,8 +925,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		flicker = maxf(0.0, flicker - delta * 3.5)
 	dark = move_toward(dark, 1.0 if blackout else 0.0, delta * 2.5)
 	var fl := (0.35 * flicker * (1.0 if fmod(clock * 23.0, 1.0) > 0.5 else 0.3))
-	var lum := clampf(1.0 - 0.86 * dark - fl, 0.08, 1.0)
-	pf_mat.albedo_color = Color(lum, lum, lum * (1.0 - 0.1 * dark))
+	var lum := clampf(1.0 - 0.86 * dark - fl, 0.08, 1.0) * weather_lum
+	pf_mat.albedo_color = Color(lum, lum, lum * (1.0 - 0.1 * dark)) * weather_tint
 	env.ambient_light_energy = 0.75 * lum
 	# general illumination flash
 	gi_flash = maxf(0.0, gi_flash - delta)

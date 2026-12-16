@@ -87,6 +87,7 @@ var mover_i := 0
 var mover_speed := 0.0
 var mover_cool := 0.0
 var one_ramp := false
+var rules = null          # a table's own rule set (OkRules), or null for the shared rules
 
 
 func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
@@ -103,7 +104,7 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	var swap: Dictionary = t.get("sfx", {})
 	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
 			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus",
-			"glitch", "growl", "powerdown"]:
+			"glitch", "growl", "powerdown", "moo", "thunder", "siren", "gusher", "gulp", "cheer", "whinny", "wind"]:
 		var path := "res://assets/sfx/%s.wav" % n
 		if adir != "" and ResourceLoader.exists(adir + String(swap.get(n, n)) + ".mp3"):
 			path = adir + String(swap.get(n, n)) + ".mp3"
@@ -129,6 +130,9 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	music.stream = ms
 	music.volume_db = -14.0
 	add_child(music)
+	if String(features.get("rules", "")) == "oklahoma":
+		rules = OkRules.new()
+		rules.setup(self)
 	var mv = features.get("mover", null)
 	if mv is Dictionary:
 		for q in mv["path"]:
@@ -261,6 +265,8 @@ func start_game() -> void:
 	if not music.playing and music.stream:
 		music.play()
 	play("start")
+	if rules:
+		rules.new_game()
 	_start_ball()
 
 
@@ -281,6 +287,8 @@ func _start_ball() -> void:
 	skill_lane = randi() % 3
 	skill_time = 0.0
 	spin_left = 0
+	if rules:
+		rules.new_ball()
 	_serve(false)
 
 
@@ -487,6 +495,8 @@ func _play_tick(dt: float) -> void:
 		phys.mov_p[0] = phys.mov_p[0].move_toward(target, sp * dt)
 		if phys.mov_p[0].distance_to(target) < 0.05:
 			mover_i = (mover_i + 1) % mover_path.size()
+	if rules:
+		rules.tick(dt)
 	# ball held in the saucer scoop
 	if held != null:
 		hold_time -= dt
@@ -502,6 +512,8 @@ func _handle(ev: Array) -> void:
 	var ball: PinPhysics.Ball = ev[3]
 	_count(kind + (":" + id if id != "" else ""))
 	if state == ATTRACT:
+		return
+	if rules and rules.handle(kind, id, val, ball):
 		return
 	match kind:
 		"bumper":
@@ -841,6 +853,8 @@ func _update_lamps() -> void:
 		view.set_lamp("outlane_" + s, 0)
 	view.set_lamp("extra", 1 if extra_balls > 0 else 0)
 	view.set_lamp("again", 2 if ball_save > 0.0 else (1 if extra_balls > 0 else 0))
+	if rules:
+		rules.lamps()
 
 
 # ------------------------------------------------------------------ button setup

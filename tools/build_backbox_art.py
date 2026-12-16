@@ -13,6 +13,7 @@ W, H = 320, 176
 TABLES = [
     (A("table.json"), A("art", "backglass.jpg"), 205, (255, 150, 30)),
     (A("tables", "backrooms", "table.json"), A("tables", "backrooms", "backglass.jpg"), 330, (235, 215, 90)),
+    (A("tables", "oklahoma", "table.json"), A("tables", "oklahoma", "backglass.jpg"), 300, (255, 120, 60)),
 ]
 
 

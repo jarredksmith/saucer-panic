@@ -96,6 +96,32 @@ the right shape on such a panel. Set `fill=false` if your picture looks stretche
 - **A-L-O-N-E.** Ramps, orbits and noclips light letters. Spell it for an Extra Ball.
 - **R-U-N lanes**, ball save and tilt work as on Saucer Panic.
 
+## Rules: OKLAHOMA! Tornado Alley
+
+A road trip across a miniature Oklahoma with a twister growing in the middle of it.
+
+- **The twister** (centre bay): any progress elsewhere lights it. Each lit shot raises it one
+  EF level, and every level adds 20% to all scores and darkens the sky.
+- **Six missions**, in any order. Each one lights a city on the state map and adds a bonus multiplier.
+  - **Route 66** (left ramp): 6 shots finish the road trip and start 30 seconds of highway jackpots.
+  - **Black Gold** (left bay): drop O-I-L to start the pumpjack, then shoot the bay. The third
+    shot is a gusher and a 2-ball multiball.
+  - **Blue Whale** (right bay): feed it 3 times for a 2-ball multiball. It spits the ball out up top.
+  - **Land Run** (right ramp): 5 shots stake a claim and start 30 seconds of Land Rush.
+  - **Bison** (bumpers): 30 hits start a 25-second stampede at 5X.
+  - **Bedlam** (targets, upper right): 10 yards a hit, 100 yards is a touchdown. Then the right
+    orbit kicks the extra point. Two touchdowns win it.
+- **Left orbit** collects whatever flavour the soda bottle is showing. Either orbit moves the
+  storm chaser; three moves intercept the storm.
+- **Top lanes**: the flashing one after a launch is the Panhandle skill shot. Both lanes light 2X scoring.
+- **Slingshots**: the fair on the left hands out prizes, the saloon on the right earns a
+  Lucky Horseshoe that saves the right outlane once.
+- **EF5: THE BIG ONE**: with all six missions done, a lit shot at EF4 starts the wizard mode.
+  Four balls, six rescues (one at each mission), then the twister for the Eye of the Storm.
+
+Left out of the brief for now: an upper flipper, the gas-pump plunger gauge, and some of the
+hidden jokes. The launch skill shot has two tiers, not three.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the

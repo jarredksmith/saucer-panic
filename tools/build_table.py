@@ -43,6 +43,7 @@ class Table:
         self.segs, self.circles, self.inserts, self.sensors = [], [], [], []
         self.ramps, self.bumpers, self.lane_x = [], [], []
         self.dark, self.holes, self.captions = [], [], []
+        self.underlays = []          # painted shapes that go under the inserts: (points, fill, outline, width)
         self.extra = {}
 
     # ---- geometry primitives
@@ -134,7 +135,7 @@ class Table:
         self.insert("inlane_" + s, (m(-7.75), 30.2), 0.42, (1.0, 1.0, 1.0))
         self.insert("outlane_" + s, (m(-9.25), 31.0), 0.42, (1.0, 0.2, 0.2))
 
-    def lower_playfield(self, letters, letter_col=(1.0, 0.55, 0.1)):
+    def lower_playfield(self, letters, letter_col=(1.0, 0.55, 0.1), extra_pos=None):
         for m, s in ((lambda x: x, "l"), (mx, "r")):
             self.lower_side(m, s)
         self.sensor("spinner", (-9.15, 14.6), 0.7)
@@ -144,7 +145,7 @@ class Table:
             self.insert("earth%d" % i, (x, y), 0.68, letter_col, ch)
         for i in range(4):
             self.insert("bx%d" % (i + 2), (C + (i - 1.5) * 1.5, 27.0), 0.45, (1.0, 1.0, 1.0), "%dX" % (i + 2))
-        self.insert("extra", (C, 24.4), 0.8, (1.0, 0.3, 0.8), "EXTRA\nBALL")
+        self.insert("extra", extra_pos or (C, 24.4), 0.8 if extra_pos is None else 0.62, (1.0, 0.3, 0.8), "EXTRA\nBALL")
         self.insert("again", (C, 33.6), 0.7, (1.0, 0.85, 0.2), "SHOOT\nAGAIN")
 
     def data(self):
@@ -305,6 +306,113 @@ def backrooms():
     return t, out
 
 
+def oklahoma():
+    """OKLAHOMA! Tornado Alley. Three bays between the ramps (oil, twister, whale), bison bumpers
+    upper left, the Bedlam stadium targets upper right, the state map in the open centre."""
+    t = Table("oklahoma")
+    t.shell()
+    t.guides()
+    # two top lanes, split by the scissortail's tail
+    t.seg((C, 3.2), (C, 5.5), h=0.7)
+    t.post((C, 3.2), 0.2)
+    t.post((C, 5.5), 0.2)
+    for i, lx in enumerate((-2.7, 1.3)):
+        t.lane_x.append(lx)
+        t.sensor("lane%d" % i, (lx, 3.9), 1.2)
+        t.insert("lane%d" % i, (lx, 6.1), 0.48, (0.3, 1.0, 0.35), "2X")
+    t.pop_bumpers([(-5.2, 9.0), (-2.4, 8.4), (-4.0, 11.4)])
+    # Bedlam: three standup targets on a sloping wall, upper right
+    sa, sb = (1.7, 11.7), (5.0, 9.7)
+    for i, key in enumerate("abc"):
+        p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
+        t.insert("yard%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.55, (p[0][1] + p[1][1]) / 2 - 0.95), 0.36, (1.0, 0.85, 0.2))
+    t.post(sa, 0.2)
+    t.post(sb, 0.2)
+    t.insert("td", (5.3, 11.6), 0.6, (1.0, 0.3, 0.15), "TD")
+    # the roof over the bays and ramp tops sheds balls outward to both sides
+    roof = lambda x: 13.2 + 0.414 * abs(x - C)
+    t.seg((C, 13.2), (-6.5, 15.6))
+    t.seg((C, 13.2), (mx(-6.5), 15.6))
+    t.post((C, 13.2), 0.2)
+    ident = lambda x: x
+    t.ramp_lane(ident, "l")
+    t.ramp_lane(mx, "r")
+    x_oil, x_tor, x_wh = -3.1, C, 1.7
+    for x in (-1.9, 0.5):                                   # bay dividers
+        t.seg((x, roof(x)), (x, 17.3))
+        t.post((x, 17.3), 0.18)
+    for i in range(3):                                       # O-I-L drop targets across the oil bay
+        t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
+    t.sensor("oilhole", (x_oil, 15.6), 0.55)
+    t.sensor("tornado", (x_tor, 15.3), 0.6)
+    t.sensor("whale", (x_wh, 15.5), 0.6)
+    t.holes += [((x_oil, 15.6), (255, 200, 40)), ((x_tor, 15.3), (140, 255, 90)), ((x_wh, 15.5), (90, 200, 255))]
+    t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (16, 12, 4, 215)))
+    t.dark.append(([(-1.9, roof(-1.9)), (C, 13.2), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (30, 10, 50, 205)))
+    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (6, 40, 70, 205)))
+    for m in (ident, mx):
+        t.dark.append(([(m(-4.3), roof(m(-4.3))), (m(-6.5), 15.6), (m(-6.5), 18.6), (m(-4.3), 18.4)], (60, 14, 10, 150)))
+    t.insert("oil", (x_oil, 19.1), 0.7, (1.0, 0.8, 0.15), shape="arrow")
+    t.insert("tornado", (x_tor, 19.1), 0.8, (0.45, 1.0, 0.3), shape="arrow")
+    t.insert("whale", (x_wh, 19.1), 0.7, (0.3, 0.75, 1.0), shape="arrow")
+    ef_cols = [(0.4, 1.0, 0.4), (0.7, 1.0, 0.3), (1.0, 0.9, 0.2), (1.0, 0.55, 0.15), (1.0, 0.25, 0.3), (0.8, 0.3, 1.0)]
+    for i in range(6):
+        t.insert("ef%d" % i, (C + (i - 2.5) * 0.95, 20.55), 0.36, ef_cols[i], "EF%d" % i)
+    for i in range(6):                                       # Route 66 stops down the left side
+        t.insert("road%d" % i, (-7.45, 19.3 + i * 0.95), 0.36, (1.0, 0.3, 0.25))
+    for i in range(5):                                       # Land Run claim stakes down the right
+        t.insert("claim%d" % i, (mx(-7.45), 19.3 + i * 0.95), 0.36, (1.0, 0.6, 0.15))
+    # the state map: outline from the real border, cities nudged apart so the lamps do not overlap
+    border = [(-103.0, 37.0), (-94.62, 37.0), (-94.62, 36.5), (-94.43, 35.4), (-94.43, 33.64), (-95.2, 33.95),
+              (-96.0, 33.85), (-96.6, 33.85), (-97.2, 33.75), (-97.7, 33.95), (-98.4, 34.1), (-99.2, 34.3),
+              (-99.7, 34.4), (-100.0, 34.56), (-100.0, 36.5), (-103.0, 36.5)]
+    kx, ky = 8.2 / 8.57, (8.2 / 8.57) / math.cos(math.radians(35.5))
+    geo = lambda lon, lat: (C + (lon + 98.7) * kx, 23.95 - (lat - 35.3) * ky)
+    t.underlays.append(([geo(*q) for q in border], (38, 170, 165, 215), (255, 244, 214, 255), 7))
+    cities = [("tulsa", -96.1, 36.0), ("okc", -97.75, 35.5), ("catoosa", -95.2, 36.45), ("arcadia", -97.05, 35.95),
+              ("wichita", -98.9, 34.75), ("stillwater", -97.0, 36.6), ("norman", -97.45, 34.85), ("panhandle", -101.5, 36.75)]
+    for cid, lon, lat in cities:
+        t.insert("map_" + cid, geo(lon, lat), 0.34, (1.0, 0.95, 0.5))
+    t.lower_playfield("STORM", letter_col=(0.75, 0.45, 1.0), extra_pos=(C, 32.0))
+    t.captions = [
+        ("ROUTE 66", (-5.6, 21.55), 20, (255, 235, 200)), ("LAND RUN", (mx(-5.6), 21.55), 20, (255, 235, 200)),
+        ("OIL", (x_oil, 18.05), 20, (255, 215, 80)), ("TWISTER", (x_tor, 18.05), 20, (190, 255, 150)),
+        ("WHALE", (x_wh, 18.05), 20, (150, 220, 255)), ("BISON RANGE", (-6.3, 13.3), 18, (255, 235, 200)),
+        ("BEDLAM", (3.9, 13.3), 22, (255, 235, 200)), ("SCISSORTAIL", (1.3, 7.4), 18, (255, 235, 200)),
+    ]
+    base = "res://assets/tables/oklahoma/"
+    t.extra = {
+        "title": ["OKLAHOMA!", "TORNADO ALLEY"], "name": "OKLAHOMA!",
+        "scoop": [x_tor, 15.3], "scoop_eject": [x_tor, 17.7],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "oklahoma",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.93, 0.72], "title_outline": [0.6, 0.08, 0.06],
+            "rubber": [0.85, 0.12, 0.1], "trim": [0.95, 0.8, 0.45], "apron_color": [0.55, 0.08, 0.06],
+            "bumper_glow": [1.0, 0.75, 0.3], "beam": [1.0, 0.8, 0.15],
+        },
+        "text": {"intro": ["OKLAHOMA!", "WELCOME TO TORNADO ALLEY"], "letters_done": ["EXTRA BALL", "STORM SPOTTED"],
+                 "letters_again": "STORM SPOTTED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
+        "features": {"rules": "oklahoma"},
+        "ok": {"oil": [x_oil, 15.6], "tornado": [x_tor, 15.3], "whale": [x_wh, 15.5], "blowhole": [4.3, 6.9],
+               "derrick": [-3.1, 13.3], "stadium": [3.4, 10.0], "roof_peak": [C, 13.2]},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_saved", "multiball": "v_multiball",
+                  "dirt": "v_dirt", "oil": "v_oil", "cow": "v_cow", "whale": "v_whale", "route": "v_route",
+                  "touchdown": "v_touchdown", "cloud": "v_cloud", "chasers": "v_chasers", "barn": "v_barn",
+                  "breezy": "v_breezy", "blowover": "v_blowover", "underground": "v_underground",
+                  "cowfine": "v_cowfine", "stampede": "v_stampede"},
+    }
+    d = A("tables", "oklahoma")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (70, 12, 10, 225), "chevron": (255, 225, 150, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -365,6 +473,9 @@ def render(t, out):
         cx, cy = px((9.3, 11 + i * 2))
         d.polygon([(cx - 18, cy + 14), (cx, cy - 10), (cx + 18, cy + 14), (cx + 10, cy + 14), (cx, cy + 2), (cx - 10, cy + 14)],
                   fill=out["chevron"])
+    for pts, fill, outline, width in t.underlays:
+        d.polygon([px(p) for p in pts], fill=fill)
+        d.line([px(p) for p in pts] + [px(pts[0])], fill=outline, width=width, joint="curve")
     for pts, col in t.dark:                      # closed-off areas, so the walls read clearly
         d.polygon([px(p) for p in pts], fill=col)
     for (hc, col) in t.holes:
@@ -419,17 +530,63 @@ def render(t, out):
     w, h = bg.size
     ch = int(w * 1024 / 600)
     bg.crop((0, h - ch, w, h)).resize((600, 1024), Image.LANCZOS).save(dst("backglass.jpg"), quality=90)
-    bg.crop((0, 380, w, 380 + int(w * 0.42))).resize((1024, 430), Image.LANCZOS).save(dst("backwall.jpg"), quality=88)
+    if os.path.exists(raw("backwall_raw.png")):
+        Image.open(raw("backwall_raw.png")).convert("RGB").resize((1024, 430), Image.LANCZOS).save(dst("backwall.jpg"), quality=88)
+    else:
+        bg.crop((0, 380, w, 380 + int(w * 0.42))).resize((1024, 430), Image.LANCZOS).save(dst("backwall.jpg"), quality=88)
+    if os.path.exists(raw("sling_r_raw.png")):
+        Image.open(raw("sling_r_raw.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(dst("sling_r.jpg"), quality=88)
     # plastics, apron card and the reflection environment used by the chrome parts
     Image.open(raw("sling_raw.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(dst("sling.jpg"), quality=88)
     Image.open(raw("corner_raw.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(dst("corner.jpg"), quality=88)
     Image.open(raw("apron_raw.png")).convert("RGB").resize((768, 430), Image.LANCZOS).save(dst("apron.jpg"), quality=90)
-    env = np.asarray(Image.open(raw("env_raw.png")).convert("RGB").resize((1024, 512), Image.LANCZOS), np.float32)
+    env_src = raw("env_raw.png") if os.path.exists(raw("env_raw.png")) else A("art", "raw", "env_raw.png")
+    env = np.asarray(Image.open(env_src).convert("RGB").resize((1024, 512), Image.LANCZOS), np.float32)
     # Chrome only looks like chrome when it has something bright to reflect, so the
     # panorama gets a studio-style glow overhead and a lifted floor.
     v = np.linspace(0.0, 1.0, 512)[:, None, None]
     env = env * 0.75 + 255.0 * (0.16 + 0.72 * np.clip(1.0 - v / 0.55, 0, 1) ** 0.8)
     Image.fromarray(np.clip(env, 0, 255).astype(np.uint8)).save(dst("env.jpg"), quality=90)
+    # cut-out standees: each sheet is a 3 x 2 grid of separate figures on a transparent background
+    names = {"sprites1.png": ["cow", "tractor", "barn", "mailbox", "chair", "chicken"],
+             "sprites2.png": ["wagon", "truck", "bottle", "driller", "football", "ufo"]}
+    for sheet, ids in names.items():
+        if not os.path.exists(raw(sheet)):
+            continue
+        im = Image.open(raw(sheet)).convert("RGBA")
+        cw_, ch_ = im.width // 3, im.height // 2
+        os.makedirs(dst("sprites"), exist_ok=True)
+        for i, name in enumerate(ids):
+            cell = im.crop(((i % 3) * cw_, (i // 3) * ch_, (i % 3 + 1) * cw_, (i // 3 + 1) * ch_))
+            box = cell.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox()
+            cell.crop(box).save(os.path.join(dst("sprites"), name + ".png"))
+    if t.id == "oklahoma":
+        # streaks for the twister's skin: tileable, lighter bands on a transparent-ish ground
+        rng = np.random.default_rng(3)
+        base_n = rng.uniform(0, 1, (64, 16)).astype(np.float32)
+        n = cv2.resize(np.tile(base_n, (2, 2)), (512, 512), interpolation=cv2.INTER_CUBIC)[128:384, 128:384]
+        n = cv2.resize(n, (256, 256))
+        sh = np.zeros_like(n)
+        for y_ in range(256):                       # shear the rows so the bands run diagonally
+            sh[y_] = np.roll(n[y_], y_ // 2)
+        yy_, xx_ = np.mgrid[0:256, 0:256].astype(np.float32)
+        band = 0.5 + 0.5 * np.sin((xx_ + yy_ * 0.5) / 256.0 * 2 * np.pi * 4)       # four winding bands, tileable
+        v = np.clip(0.62 * band + 0.55 * (sh - 0.3), 0, 1) ** 1.3
+        tw = np.zeros((256, 256, 4), np.uint8)
+        tw[..., 0] = 62 + 170 * v
+        tw[..., 1] = 34 + 165 * v
+        tw[..., 2] = 104 + 151 * v
+        tw[..., 3] = 236
+        Image.fromarray(tw, "RGBA").save(dst("twister.png"))
+        rb = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
+        rd = ImageDraw.Draw(rb)
+        bands = [(255, 60, 60), (255, 150, 40), (255, 235, 70), (90, 220, 90), (70, 150, 255), (150, 90, 230)]
+        for i_, col_ in enumerate(bands):
+            r_ = 250 - i_ * 13
+            rd.ellipse([256 - r_, 256 - r_, 256 + r_, 256 + r_], fill=col_ + (215,))
+        r_ = 250 - len(bands) * 13
+        rd.ellipse([256 - r_, 256 - r_, 256 + r_, 256 + r_], fill=(0, 0, 0, 0))
+        rb.filter(ImageFilter.GaussianBlur(2.5)).save(dst("rainbow.png"))
     debug_map(t)
 
 
@@ -533,7 +690,7 @@ def synth_sfx():
     save("bonus", tone(1046, 0.08, 20, "sq") * 0.4)
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)
