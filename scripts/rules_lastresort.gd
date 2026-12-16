@@ -89,6 +89,8 @@ func new_game() -> void:
 	ready13 = false
 	wizard = false
 	wiz_started = false
+	wiz_intro = 0.0
+	was_multiball = false
 	final = false
 	sunrise = 0.0
 	captures.clear()

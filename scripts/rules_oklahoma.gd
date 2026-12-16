@@ -87,6 +87,8 @@ func new_game() -> void:
 	horseshoe = false
 	panhandle = false
 	wizard = false
+	wiz_intro = 0.0
+	was_multiball = false
 	wiz_final = false
 	after_storm = 0.0
 	captures.clear()

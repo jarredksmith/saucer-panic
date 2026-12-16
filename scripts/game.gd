@@ -56,6 +56,9 @@ var auto_queue := 0
 var auto_timer := 0.0
 var held: PinPhysics.Ball = null
 var hold_time := 0.0
+var quit_hold := 0.0       # how long Start and Launch have been held together
+var start_tap := false
+const QUIT_SECS := 2.0
 var start_mb_on_release := false
 var combo_side := ""
 var combo_time := 0.0
@@ -374,10 +377,20 @@ func tick(dt: float) -> void:
 				start_game()
 		PLAY:
 			_play_tick(dt)
-			if Input.is_action_just_pressed("start") and not bot:
-				view_change.emit()
+			# A tap of Start changes the camera view. It acts on release, so that holding
+			# Start (with Launch, to quit) does not also flip the view.
+			if not bot:
+				if Input.is_action_just_pressed("start"):
+					start_tap = true
+				if Input.is_action_pressed("launch") or quit_hold > 0.5:
+					start_tap = false
+				if Input.is_action_just_released("start") and start_tap:
+					start_tap = false
+					view_change.emit()
+			_quit_check(dt)
 		BONUS:
-			if state_time > 2.7:
+			_quit_check(dt)
+			if state == BONUS and state_time > 2.7:
 				_after_bonus()
 		OVER:
 			if state_time > 4.6:
@@ -391,6 +404,34 @@ func tick(dt: float) -> void:
 	if state == ATTRACT:
 		info = "HIGH " + Hud.commas(high_score)
 	hud.set_score(score, info)
+
+
+func _quit_check(dt: float) -> void:
+	## Holding the two front buttons, Start and Launch, for two seconds ends the game.
+	if bot or not (Input.is_action_pressed("start") and Input.is_action_pressed("launch")):
+		quit_hold = 0.0
+		return
+	quit_hold += dt
+	if quit_hold >= QUIT_SECS:
+		quit_hold = 0.0
+		quit_game()
+	elif quit_hold > 0.4:
+		hud.message("HOLD TO QUIT", "%d" % int(ceil(QUIT_SECS - quit_hold)), 0.3)
+
+
+func quit_game() -> void:
+	## Abandons the game in progress and returns to the title screen. No high score is recorded.
+	multiball = false
+	mb_quick = false
+	held = null
+	start_mb_on_release = false
+	ball_save = 0.0
+	x2_time = 0.0
+	if rules:
+		rules.new_game()
+	last_score = score
+	play("drain")
+	_enter_attract()
 
 
 func _read_input(dt: float) -> void:

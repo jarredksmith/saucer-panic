@@ -31,6 +31,7 @@ top-down with the whole table in view, and a low player's-eye view. The choice i
 | Button setup  | M on the title screen    |
 | Change table  | Flippers on the title screen (or T) |
 | Change view   | Start during a game (or V) |
+| Quit to title | Hold Start and Launch together for 2 seconds |
 | Rotate screen | R                        |
 | Fullscreen    | F11                      |
 | Quit          | Esc                      |

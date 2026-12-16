@@ -269,8 +269,13 @@ func _simulate(seconds: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	var prev_state := game.state
 	var forced := false
+	var quits := 0
 	for i in range(steps):
 		game.tick(1.0 / 60.0)
+		if args.has("quit_every") and i > 0 and i % int(args["quit_every"]) == 0 and game.state == Game.PLAY:
+			game.quit_game()          # test: abandon the game mid-play
+			quits += 1
+			forced = false
 		if args.has("ok") and game.rules:      # jump every game into a given state, to test it
 			if game.state == Game.PLAY and not forced and phys.balls.size() > 0 and game.state_time > 3.0:
 				forced = true
