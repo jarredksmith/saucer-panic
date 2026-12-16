@@ -45,6 +45,7 @@ class Table:
         self.dark, self.holes, self.captions = [], [], []
         self.underlays = []          # painted shapes that go under the inserts: (points, fill, outline, width)
         self.decals = []             # functions (draw, overlay image) that paint extra art under the inserts
+        self.more_flippers = []      # upper flippers, on top of the usual pair
         self.extra = {}
 
     # ---- geometry primitives
@@ -154,6 +155,7 @@ class Table:
             {"side": "l", "pivot": [C - 3.55, 35.2], "len": 3.0, "rest": 30.0, "up": -28.0, "r0": 0.42, "r1": 0.28},
             {"side": "r", "pivot": [C + 3.55, 35.2], "len": 3.0, "rest": 30.0, "up": -28.0, "r0": 0.42, "r1": 0.28},
         ]
+        flippers += self.more_flippers
         d = {
             "id": self.id, "center": C, "walls": [LW, RW], "ball_r": 0.53, "gravity": 44.0,
             "plunger": [9.3, 37.6], "drain_y": 39.3, "bumpers": self.bumpers, "lane_x": self.lane_x,
@@ -321,47 +323,63 @@ def oklahoma():
         t.lane_x.append(lx)
         t.sensor("lane%d" % i, (lx, 3.9), 1.2)
         t.insert("lane%d" % i, (lx, 6.1), 0.48, (0.3, 1.0, 0.35), "2X")
-    t.pop_bumpers([(-5.2, 9.0), (-2.4, 8.4), (-4.0, 11.4)])
-    # Bedlam: three standup targets on a sloping wall, upper right
-    sa, sb = (1.7, 11.7), (5.0, 9.7)
+    t.pop_bumpers([(3.2, 8.8), (0.5, 8.1), (1.9, 11.2)])       # the bison range, upper right
+    # Bedlam: three standup targets on a sloping wall, upper left, in the upper flipper's line of fire
+    sa, sb = (-4.3, 11.0), (-7.0, 9.4)
     for i, key in enumerate("abc"):
         p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
         t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
-        t.insert("yard%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.55, (p[0][1] + p[1][1]) / 2 - 0.95), 0.36, (1.0, 0.85, 0.2))
+        t.insert("yard%d" % i, ((p[0][0] + p[1][0]) / 2 + 0.5, (p[0][1] + p[1][1]) / 2 - 0.9), 0.36, (1.0, 0.85, 0.2))
     t.post(sa, 0.2)
     t.post(sb, 0.2)
-    t.insert("td", (5.3, 11.6), 0.6, (1.0, 0.3, 0.15), "TD")
-    # the roof over the bays and ramp tops sheds balls outward to both sides
-    roof = lambda x: 13.2 + 0.414 * abs(x - C)
-    t.seg((C, 13.2), (-6.5, 15.6))
-    t.seg((C, 13.2), (mx(-6.5), 15.6))
-    t.post((C, 13.2), 0.2)
-    ident = lambda x: x
-    t.ramp_lane(ident, "l")
-    t.ramp_lane(mx, "r")
+    t.insert("td", (-2.2, 9.6), 0.55, (1.0, 0.3, 0.15), "TD")
+    # One long roof sheds every ball from the upper playfield to the left, down the alley
+    # and onto the upper flipper (the mirror image of The Last Resort's arrangement).
+    roof = lambda x: 13.9 + (5.1 - x) * 0.18
+    t.seg((7.0, 13.6), (5.1, 13.9))
+    t.seg((5.1, 13.9), (-4.3, roof(-4.3)))
+    t.seg((5.1, 13.9), (5.1, 15.6))
+    t.post((-4.3, roof(-4.3) + 0.24), 0.2)       # sits below the roof line so it cannot cradle a ball
+    t.ramp_lane(mx, "r")                                      # Land Run
     x_oil, x_tor, x_wh = -3.1, C, 1.7
-    for x in (-1.9, 0.5):                                   # bay dividers
+    for x in (-1.9, 0.5):
         t.seg((x, roof(x)), (x, 17.3))
         t.post((x, 17.3), 0.18)
+    t.seg((-4.3, roof(-4.3)), (-4.3, 17.3))
+    t.post((-4.3, 17.3), 0.2)
     for i in range(3):                                       # O-I-L drop targets across the oil bay
         t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
-    t.sensor("oilhole", (x_oil, 15.6), 0.55)
-    t.sensor("tornado", (x_tor, 15.3), 0.6)
-    t.sensor("whale", (x_wh, 15.5), 0.6)
-    t.holes += [((x_oil, 15.6), (255, 200, 40)), ((x_tor, 15.3), (140, 255, 90)), ((x_wh, 15.5), (90, 200, 255))]
+    t.sensor("oilhole", (x_oil, 16.25), 0.5)
+    t.sensor("tornado", (x_tor, 15.9), 0.6)
+    t.sensor("whale", (x_wh, 15.7), 0.6)
+    t.holes += [((x_oil, 16.25), (255, 200, 40)), ((x_tor, 15.9), (140, 255, 90)), ((x_wh, 15.7), (90, 200, 255))]
     t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (16, 12, 4, 215)))
-    t.dark.append(([(-1.9, roof(-1.9)), (C, 13.2), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (30, 10, 50, 205)))
+    t.dark.append(([(-1.9, roof(-1.9)), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (30, 10, 50, 205)))
     t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (6, 40, 70, 205)))
-    for m in (ident, mx):
-        t.dark.append(([(m(-4.3), roof(m(-4.3))), (m(-6.5), 15.6), (m(-6.5), 18.6), (m(-4.3), 18.4)], (60, 14, 10, 150)))
+    t.dark.append(([(2.9, roof(2.9)), (5.1, 13.9), (5.1, 18.6), (2.9, 18.4)], (60, 14, 10, 150)))
+    # Captive ball on the far right: the storm cellar. Hitting it arms the Lucky Horseshoe kickback.
+    t.seg((5.1, 15.9), (7.0, 15.9), k="stand_cap", h=0.9, e=0.7)
+    t.dark.append(([(7.0, 13.6), (5.1, 13.9), (5.1, 15.9), (7.0, 15.9)], (30, 20, 10, 220)))
+    t.insert("cap", (6.05, 18.8), 0.5, (1.0, 0.8, 0.2), "KICK")
+    # Upper flipper at the foot of the left alley. It shoots the stadium and the Route 66 ramp.
+    t.more_flippers.append({"side": "l", "pivot": [-7.9, 17.7], "len": 2.5, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
+    t.post((-7.9, 17.7), 0.2)
+    side = [(1.1, 12.2, 0.0), (0.2, 10.6, 1.4), (0.2, 8.4, 2.6), (2.4, 6.7, 3.0), (5.8, 7.2, 3.0), (7.9, 10.5, 3.0),
+            (7.9, 15.0, 2.9), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
+    t.ramps.append({"id": "l", "zone": [mx(2.3), 11.2, mx(-0.1), 13.0], "dir": [0.55, -0.83],
+                    "path": [[mx(q[0]), q[1], q[2]] for q in side]})
+    t.insert("ramp_l", (mx(1.1), 13.7), 0.5, (1.0, 0.3, 0.25), "66")
     t.insert("oil", (x_oil, 19.1), 0.7, (1.0, 0.8, 0.15), shape="arrow")
     t.insert("tornado", (x_tor, 19.1), 0.8, (0.45, 1.0, 0.3), shape="arrow")
     t.insert("whale", (x_wh, 19.1), 0.7, (0.3, 0.75, 1.0), shape="arrow")
+    t.insert("alley", (-5.7, 20.6), 0.6, (1.0, 0.85, 0.3), shape="arrow")
+    for i in range(2):                                       # balls the whale is holding
+        t.insert("lock%d" % i, (x_wh - 0.5 + i, 20.4 - 0.0), 0.3, (0.3, 0.75, 1.0))
     ef_cols = [(0.4, 1.0, 0.4), (0.7, 1.0, 0.3), (1.0, 0.9, 0.2), (1.0, 0.55, 0.15), (1.0, 0.25, 0.3), (0.8, 0.3, 1.0)]
     for i in range(6):
-        t.insert("ef%d" % i, (C + (i - 2.5) * 0.95, 20.55), 0.36, ef_cols[i], "EF%d" % i)
+        t.insert("ef%d" % i, (C + (i - 2.5) * 0.95, 21.25), 0.34, ef_cols[i], "EF%d" % i)
     for i in range(6):                                       # Route 66 stops down the left side
-        t.insert("road%d" % i, (-7.45, 19.3 + i * 0.95), 0.36, (1.0, 0.3, 0.25))
+        t.insert("road%d" % i, (-6.9, 21.4 + i * 0.85), 0.34, (1.0, 0.3, 0.25))
     for i in range(5):                                       # Land Run claim stakes down the right
         t.insert("claim%d" % i, (mx(-7.45), 19.3 + i * 0.95), 0.36, (1.0, 0.6, 0.15))
     # the state map: outline from the real border, cities nudged apart so the lamps do not overlap
@@ -369,7 +387,7 @@ def oklahoma():
               (-96.0, 33.85), (-96.6, 33.85), (-97.2, 33.75), (-97.7, 33.95), (-98.4, 34.1), (-99.2, 34.3),
               (-99.7, 34.4), (-100.0, 34.56), (-100.0, 36.5), (-103.0, 36.5)]
     kx, ky = 8.2 / 8.57, (8.2 / 8.57) / math.cos(math.radians(35.5))
-    geo = lambda lon, lat: (C + (lon + 98.7) * kx, 23.95 - (lat - 35.3) * ky)
+    geo = lambda lon, lat: (C + (lon + 98.7) * kx, 24.45 - (lat - 35.3) * ky)
     t.underlays.append(([geo(*q) for q in border], (38, 170, 165, 215), (255, 244, 214, 255), 7))
     cities = [("tulsa", -96.1, 36.0), ("okc", -97.75, 35.5), ("catoosa", -95.2, 36.45), ("arcadia", -97.05, 35.95),
               ("wichita", -98.9, 34.75), ("stillwater", -97.0, 36.6), ("norman", -97.45, 34.85), ("panhandle", -101.5, 36.75)]
@@ -377,15 +395,16 @@ def oklahoma():
         t.insert("map_" + cid, geo(lon, lat), 0.34, (1.0, 0.95, 0.5))
     t.lower_playfield("STORM", letter_col=(0.75, 0.45, 1.0), extra_pos=(C, 32.0))
     t.captions = [
-        ("ROUTE 66", (-5.6, 21.55), 20, (255, 235, 200)), ("LAND RUN", (mx(-5.6), 21.55), 20, (255, 235, 200)),
+        ("ROUTE 66", (mx(1.1), 14.6), 16, (255, 235, 200)), ("LAND RUN", (mx(-5.6), 21.55), 20, (255, 235, 200)),
         ("OIL", (x_oil, 18.05), 20, (255, 215, 80)), ("TWISTER", (x_tor, 18.05), 20, (190, 255, 150)),
-        ("WHALE", (x_wh, 18.05), 20, (150, 220, 255)), ("BISON RANGE", (-6.3, 13.3), 18, (255, 235, 200)),
-        ("BEDLAM", (3.9, 13.3), 22, (255, 235, 200)), ("SCISSORTAIL", (1.3, 7.4), 18, (255, 235, 200)),
+        ("WHALE", (x_wh, 18.05), 20, (150, 220, 255)), ("BISON RANGE", (4.6, 12.9), 16, (255, 235, 200)),
+        ("BEDLAM", (-6.4, 11.6), 17, (255, 235, 200)), ("STORM CELLAR", (6.05, 17.0), 13, (255, 235, 200)),
+        ("ALLEY", (-6.3, 15.4), 15, (255, 235, 200)),
     ]
     base = "res://assets/tables/oklahoma/"
     t.extra = {
         "title": ["OKLAHOMA!", "TORNADO ALLEY"], "name": "OKLAHOMA!",
-        "scoop": [x_tor, 15.3], "scoop_eject": [x_tor, 17.7],
+        "scoop": [x_tor, 15.9], "scoop_eject": [x_tor, 17.9],
         "theme": {
             "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
             "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
@@ -399,8 +418,9 @@ def oklahoma():
         "text": {"intro": ["OKLAHOMA!", "WELCOME TO TORNADO ALLEY"], "letters_done": ["EXTRA BALL", "STORM SPOTTED"],
                  "letters_again": "STORM SPOTTED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
         "features": {"rules": "oklahoma"},
-        "ok": {"oil": [x_oil, 15.6], "tornado": [x_tor, 15.3], "whale": [x_wh, 15.5], "blowhole": [4.3, 6.9],
-               "derrick": [-3.1, 13.3], "stadium": [3.4, 10.0], "roof_peak": [C, 13.2]},
+        "ok": {"oil": [x_oil, 16.25], "tornado": [x_tor, 15.9], "whale": [x_wh, 15.7], "blowhole": [-1.5, 6.9],
+               "derrick": [-2.9, 14.6], "stadium": [-6.6, 9.9], "roof_peak": [C, 13.2],
+               "truck": [4.6, roof(4.6), 1.2, roof(1.2)], "captive": [6.05, 16.6]},
         "sfx": {},
         "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_saved", "multiball": "v_multiball",
                   "dirt": "v_dirt", "oil": "v_oil", "cow": "v_cow", "whale": "v_whale", "route": "v_route",
@@ -428,45 +448,63 @@ def lastresort():
         t.lane_x.append(lx)
         t.sensor("lane%d" % i, (lx, 3.9), 1.2)
         t.insert("lane%d" % i, (lx, 6.1), 0.48, (1.0, 0.3, 0.25), "VAC")
-    t.pop_bumpers([(-5.2, 9.0), (-2.4, 8.4), (-4.0, 11.4)])
-    sa, sb = (1.7, 11.7), (5.0, 9.7)                         # three piano keys on a sloping wall
+    t.pop_bumpers([(-4.6, 8.8), (-1.9, 8.1), (-3.3, 11.2)])
+    # Phantom Lounge: three piano keys on a sloping wall, upper right, in the upper flipper's line of fire
+    sa, sb = (2.9, 11.0), (5.6, 9.4)
     for i, key in enumerate("abc"):
         p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
         t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
-        t.insert("note%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.55, (p[0][1] + p[1][1]) / 2 - 0.95), 0.38, (0.5, 1.0, 0.6))
+        t.insert("note%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.5, (p[0][1] + p[1][1]) / 2 - 0.9), 0.38, (0.5, 1.0, 0.6))
     t.post(sa, 0.2)
     t.post(sb, 0.2)
-    roof = lambda x: 13.2 + 0.414 * abs(x - C)
-    t.seg((C, 13.2), (-6.5, 15.6))
-    t.seg((C, 13.2), (mx(-6.5), 15.6))
-    t.post((C, 13.2), 0.2)
+    # One long roof over the left side sheds every ball from the upper playfield to the right,
+    # down the alley and onto the upper flipper.
+    roof = lambda x: 13.9 + (x + 6.5) * 0.18
+    t.seg((-8.3, 13.6), (-6.5, 13.9))
+    t.seg((-6.5, 13.9), (2.9, roof(2.9)))
+    t.seg((-6.5, 13.9), (-6.5, 15.6))
+    t.post((2.9, roof(2.9) + 0.24), 0.2)         # sits below the roof line so it cannot cradle a ball
     ident = lambda x: x
-    t.ramp_lane(ident, "l")
-    t.ramp_lane(mx, "r")
+    t.ramp_lane(ident, "l")                                   # Room Service
     x_bag, x_el, x_bell = -3.1, C, 1.7
     for x in (-1.9, 0.5):
         t.seg((x, roof(x)), (x, 17.3))
         t.post((x, 17.3), 0.18)
+    t.seg((2.9, roof(2.9)), (2.9, 17.3))                     # the reception desk block
+    t.post((2.9, 17.3), 0.2)
     for i in range(3):                                       # B-A-G drop targets across the luggage bay
         t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
-    t.sensor("bag", (x_bag, 15.6), 0.55)
-    t.sensor("elevator", (x_el, 15.3), 0.6)
-    t.seg((0.5, 15.5), (2.9, 15.5), k="stand_bell", h=0.9, e=0.75)     # the reception bell: a bash target
-    t.holes += [((x_bag, 15.6), (255, 200, 40)), ((x_el, 15.3), (170, 110, 255))]
+    t.sensor("bag", (x_bag, 15.9), 0.55)
+    t.sensor("elevator", (x_el, 15.9), 0.6)
+    t.seg((0.5, 17.3), (2.9, 17.3), k="stand_bell", h=0.9, e=0.75)     # the reception bell: a bash target
+    t.holes += [((x_bag, 15.9), (255, 200, 40)), ((x_el, 15.9), (170, 110, 255))]
     t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (40, 20, 8, 215)))
-    t.dark.append(([(-1.9, roof(-1.9)), (C, 13.2), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (24, 8, 44, 215)))
-    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 15.5), (0.5, 15.5)], (60, 44, 10, 225)))
-    for m in (ident, mx):
-        t.dark.append(([(m(-4.3), roof(m(-4.3))), (m(-6.5), 15.6), (m(-6.5), 18.6), (m(-4.3), 18.4)], (70, 10, 20, 150)))
+    t.dark.append(([(-1.9, roof(-1.9)), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (24, 8, 44, 215)))
+    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (60, 44, 10, 235)))
+    t.dark.append(([(-4.3, roof(-4.3)), (-6.5, 13.9), (-6.5, 18.6), (-4.3, 18.4)], (70, 10, 20, 150)))
+    # Captive ball: a dead-end lane on the far left. Hitting it lights the kickback.
+    t.seg((-8.3, 15.9), (-6.5, 15.9), k="stand_cap", h=0.9, e=0.7)
+    t.dark.append(([(-8.3, 13.6), (-6.5, 13.9), (-6.5, 15.9), (-8.3, 15.9)], (20, 30, 20, 220)))
+    t.insert("cap", (-7.4, 19.0), 0.5, (0.4, 1.0, 0.5), "KICK")
+    # Upper flipper at the foot of the alley. It shoots the piano keys and the Housekeeping ramp.
+    t.more_flippers.append({"side": "r", "pivot": [6.5, 17.7], "len": 2.5, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
+    t.post((6.5, 17.7), 0.2)
+    side = [(1.1, 12.2, 0.0), (0.2, 10.6, 1.4), (0.2, 8.4, 2.6), (2.4, 6.7, 3.0), (5.8, 7.2, 3.0), (7.9, 10.5, 3.0),
+            (7.9, 15.0, 2.9), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
+    t.ramps.append({"id": "r", "zone": [-0.1, 11.2, 2.3, 13.0], "dir": [-0.55, -0.83], "path": [list(q) for q in side]})
+    t.insert("ramp_r", (1.1, 13.7), 0.5, (0.7, 0.4, 1.0), "RAMP")
     t.insert("bag", (x_bag, 19.1), 0.7, (1.0, 0.75, 0.2), shape="arrow")
     t.insert("elevator", (x_el, 19.1), 0.8, (0.7, 0.45, 1.0), shape="arrow")
     t.insert("bell", (x_bell, 19.1), 0.7, (1.0, 0.85, 0.25), shape="arrow")
+    t.insert("alley", (4.3, 20.6), 0.6, (0.5, 1.0, 0.6), shape="arrow")
+    for i in range(2):                                       # balls in luggage storage
+        t.insert("lock%d" % i, (x_bag - 0.5 + i, 20.4), 0.32, (1.0, 0.75, 0.2))
     for i in range(5):                                       # room service doors down the left
-        t.insert("door%d" % i, (-7.45, 19.3 + i * 0.95), 0.36, (1.0, 0.3, 0.25), str(201 + i)[-1])
+        t.insert("door%d" % i, (-5.4, 21.5 + i * 0.85), 0.34, (1.0, 0.3, 0.25), str(201 + i)[-1])
     for i in range(4):                                       # housekeeping messes down the right
-        t.insert("mess%d" % i, (mx(-7.45), 19.3 + i * 0.95), 0.36, (0.7, 0.4, 1.0))
-    for i in range(3):                                       # bathtub fill level
-        t.insert("tub%d" % i, (mx(-7.45), 23.6 + i * 0.95), 0.36, (0.35, 1.0, 0.4))
+        t.insert("mess%d" % i, (mx(-7.45), 21.6 + i * 0.85), 0.34, (0.7, 0.4, 1.0))
+    for i in range(3):                                       # bathtub fill level, beside the left orbit
+        t.insert("tub%d" % i, (-9.15, 21.2 + i * 0.9), 0.34, (0.35, 1.0, 0.4))
     # the hotel clock, with the six golden room keys beside it
     cc, cr = (C, 23.9), 2.35
 
@@ -499,15 +537,15 @@ def lastresort():
         t.insert("key%d" % i, (kxp, kyp), 0.44, (1.0, 0.82, 0.25), "KEY")
     t.lower_playfield("HOTEL", letter_col=(1.0, 0.8, 0.3), extra_pos=(C, 32.0))
     t.captions = [
-        ("ROOM SERVICE", (-5.9, 21.3), 16, (255, 235, 200)), ("HOUSEKEEPING", (mx(-5.9), 21.3), 16, (255, 235, 200)),
+        ("HOUSEKEEPING", (1.1, 14.6), 14, (255, 235, 200)), ("MINI BAR", (-7.4, 17.0), 14, (190, 255, 190)),
         ("LUGGAGE", (x_bag, 18.05), 17, (255, 215, 120)), ("ELEVATOR", (x_el, 18.05), 17, (215, 180, 255)),
-        ("RING BELL", (x_bell, 18.05), 17, (255, 230, 140)), ("LABORATORY", (-6.2, 13.3), 18, (190, 255, 190)),
-        ("PHANTOM LOUNGE", (4.2, 13.4), 17, (190, 255, 190)), ("BATH", (mx(-9.15), 20.9), 15, (150, 255, 170)),
+        ("RING BELL", (x_bell, 18.05), 17, (255, 230, 140)), ("LABORATORY", (-5.9, 12.6), 16, (190, 255, 190)),
+        ("LOUNGE", (5.2, 11.3), 16, (190, 255, 190)), ("ALLEY", (4.6, 15.4), 15, (190, 255, 190)),
     ]
     base = "res://assets/tables/lastresort/"
     t.extra = {
         "title": ["THE LAST", "RESORT"], "name": "THE LAST RESORT",
-        "scoop": [x_el, 15.3], "scoop_eject": [x_el, 17.7],
+        "scoop": [x_el, 15.9], "scoop_eject": [x_el, 17.9],
         "theme": {
             "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
             "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
@@ -521,7 +559,8 @@ def lastresort():
         "text": {"intro": ["THE LAST RESORT", "YOUR SHIFT BEGINS"], "letters_done": ["EXTENDED STAY", "EXTRA BALL"],
                  "letters_again": "EXTENDED STAY", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
         "features": {"rules": "lastresort"},
-        "lr": {"bag": [x_bag, 15.6], "elevator": [x_el, 15.3], "bell": [x_bell, 15.5], "clock": [cc[0], cc[1], cr],
+        "lr": {"bag": [x_bag, 15.9], "elevator": [x_el, 15.9], "bell": [x_bell, 16.4], "clock": [cc[0], cc[1], cr],
+               "captive": [-7.4, 16.6], "tub": [-7.4, 14.4],
                "top_exit": [4.3, 6.9], "roof_peak": [C, 13.2]},
         "sfx": {},
         "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_insurance", "multiball": "v_multiball",

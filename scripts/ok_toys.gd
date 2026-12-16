@@ -57,6 +57,9 @@ var after := false
 var tint := Color(1, 1, 1)
 var lum := 1.0
 var tornado_base := Vector3.ZERO
+var cap_ball: MeshInstance3D
+var cap_home := Vector3.ZERO
+var cap_t := 0.0
 var fade := 1.0
 
 
@@ -69,6 +72,21 @@ func setup(v: TableView, table: Dictionary) -> void:
 	_roadside()
 	_stadium()
 	_rainbow()
+	if ok.has("captive"):
+		var cp: Array = ok["captive"]
+		var sm := SphereMesh.new()
+		sm.radius = 0.53
+		sm.height = 1.06
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color(0.92, 0.93, 0.96)
+		steel.metallic = 1.0
+		steel.roughness = 0.12
+		cap_home = view.p3(cp[0], cp[1], 0.53)
+		cap_ball = MeshInstance3D.new()
+		cap_ball.mesh = sm
+		cap_ball.material_override = steel
+		cap_ball.position = cap_home
+		add_child(cap_ball)
 
 
 func _sprite(name: String, height: float, pos: Vector3, billboard := true) -> Sprite3D:
@@ -263,6 +281,10 @@ func _oil() -> void:
 	add_child(gush)
 	# the golden driller, standing guard to the left
 	_sprite("driller", 3.0, base + Vector3(-1.75, deck_h + 1.3, 0.3))
+
+
+func captive_hit() -> void:
+	cap_t = 0.35
 
 
 func set_pump(on: bool, pressure: int) -> void:
@@ -554,9 +576,11 @@ func update(delta: float) -> void:
 	var back := -0.25 * (0.5 + 0.5 * sin(clock * 6.0)) if wizard else 0.0
 	wagon.position = view.p3(7.05, 17.0 - 6.6 * (wagon_pos + back), 1.9 + 0.06 * sin(clock * 14.0) * (1.0 if absf(wagon_pos - float(wagon_step) / 5.0) > 0.02 else 0.0))
 	truck_pos = lerpf(truck_pos, float(truck_step) / 3.0, minf(1.0, delta * 2.0))
-	var pk: Array = ok["roof_peak"]
-	var tx := lerpf(5.0, 1.6, truck_pos)
-	truck.position = view.p3(tx, 13.2 + 0.414 * absf(tx - float(pk[0])), 1.85)
+	var tk: Array = ok.get("truck", [5.0, 15.5, 1.6, 14.2])
+	truck.position = view.p3(lerpf(tk[0], tk[2], truck_pos), lerpf(tk[1], tk[3], truck_pos), 1.85)
+	if cap_ball:
+		cap_t = maxf(0.0, cap_t - delta)
+		cap_ball.position = cap_home + Vector3(0, 0, -0.55 * sin(cap_t / 0.35 * PI))
 	# the extra point
 	if kick_t >= 0.0:
 		kick_t += delta

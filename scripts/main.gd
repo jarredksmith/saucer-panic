@@ -308,8 +308,9 @@ func _shot_map() -> void:
 	## and count what the shots reach.
 	phys.mov_p.clear()
 	phys.mov_r.clear()
-	for side in range(2):
+	for side in range(phys.flippers.size()):
 		var f: PinPhysics.Flipper = phys.flippers[side]
+		var off := 3.5 if side < 2 else -0.4          # upper flippers are fed from just inside their guide
 		var hist := {}
 		for variant in range(24):
 			for step in range(3, 30):
@@ -319,12 +320,12 @@ func _shot_map() -> void:
 				phys.events.clear()
 				f.pressed = false
 				f.angle = f.rest
-				var ball := phys.add_ball(Vector2(f.pivot.x - f.sgn * 3.5, 29.0 + variant * 0.07))
+				var ball := phys.add_ball(Vector2(f.pivot.x - f.sgn * off, f.pivot.y - 6.2 + variant * 0.07))
 				var fired := false
 				var first := ""
 				for i in range(60 * 4):
 					var along := (ball.pos.x - f.pivot.x) * f.sgn
-					if not fired and along >= trigger and ball.pos.y > 33.0:
+					if not fired and along >= trigger and ball.pos.y > f.pivot.y - 2.2:
 						fired = true
 						f.pressed = true
 					phys.step(1.0 / 60.0)
@@ -343,7 +344,7 @@ func _shot_map() -> void:
 				if first == "":
 					first = "(nothing)"
 				hist[first] = int(hist.get(first, 0)) + 1
-		print("--- %s flipper" % ("left" if side == 0 else "right"))
+		print("--- %s flipper" % (["left", "right"][side] if side < 2 else "upper"))
 		var keys := hist.keys()
 		keys.sort()
 		for k in keys:

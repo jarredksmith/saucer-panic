@@ -62,6 +62,9 @@ var wiz_intro := 0.0
 var sunrise := 0.0
 var was_multiball := false
 var wiz_started := false
+var kick_lit := true        # the left outlane's kickback (the laundry chute)
+var loop_at := -10000
+var cap_at := 0
 
 
 func setup(game: Game) -> void:
@@ -89,6 +92,7 @@ func new_game() -> void:
 	ready13 = false
 	wizard = false
 	wiz_started = false
+	kick_lit = true
 	wiz_intro = 0.0
 	was_multiball = false
 	final = false
@@ -232,6 +236,7 @@ func _sync() -> void:
 		return
 	toys.set_night(hour, witching, wizard, sunrise > 0.0)
 	toys.set_bag(bag_open or wizard)
+	toys.set_locked(bag_fed)
 	toys.set_charge(float(charge) / 30.0)
 	toys.set_tub(tub, bubbles > 0.0 or wizard)
 	toys.set_boss(owner_hp > 0 or (wizard and gold_bell < 13 and _portals_left() == 0), dings)
@@ -319,8 +324,13 @@ func lamps() -> void:
 	v.set_lamp("bell", 3 if owner_hp > 0 else 1)
 	v.set_lamp("ramp_l", 3 if rush > 0.0 else 1)
 	v.set_lamp("ramp_r", 1)
-	v.set_lamp("orbit_r", 2 if bubbles > 0.0 else 1)
-	v.set_lamp("orbit_l", 1)
+	v.set_lamp("orbit_l", 2 if bubbles > 0.0 else 1)
+	v.set_lamp("orbit_r", 1)
+	v.set_lamp("outlane_l", 1 if kick_lit else 0)
+	v.set_lamp("cap", 0 if kick_lit else 3)
+	v.set_lamp("alley", 2)
+	for i in range(2):
+		v.set_lamp("lock%d" % i, 1 if i < bag_fed else (3 if bag_open and i == bag_fed else 0))
 	if wizard:
 		var where := {"service": "ramp_l", "house": "ramp_r", "bag": "bag", "bell": "bell"}
 		for k in where:
@@ -344,6 +354,8 @@ func handle(kind: String, id: String, val: float, ball: PinPhysics.Ball) -> bool
 				_drop(int(id.substr(4)))
 			elif id == "stand_bell":
 				_bell()
+			elif id == "stand_cap":
+				_captive()
 			else:
 				_piano("abc".find(id.substr(6)))
 			return true
@@ -466,6 +478,23 @@ func _bell() -> void:
 	_sync()
 
 
+func _captive() -> void:
+	var now := Time.get_ticks_msec()
+	if now - cap_at < 400:
+		return
+	cap_at = now
+	g.play("target")
+	g.view.stand_hit("cap")
+	if toys:
+		toys.captive_hit()
+	if kick_lit:
+		_award(10000 + 2500 * hour, "MINI BAR", 1.0)
+	else:
+		kick_lit = true
+		g.add(15000)
+		g.hud.message("MINI BAR", "LAUNDRY CHUTE KICKBACK LIT", 1.6)
+
+
 func _piano(i: int) -> void:
 	g.play("piano")
 	g.view.stand_hit("abc"[i])
@@ -571,6 +600,19 @@ func _sensor(id: String, _speed: float, ball: PinPhysics.Ball) -> bool:
 	if id.begins_with("orbit"):
 		if ball.vel.y < -4.0 and ball.age > 2.0:
 			_orbit(id.substr(6))
+		elif id == "orbit_r" and ball.vel.y > 4.0 and Time.get_ticks_msec() - loop_at < 3500 and not wizard:
+			loop_at = -10000                     # up the left side, round the top and down the right: a full loop
+			_award(40000 + 10000 * hour, "GRAND TOUR LOOP", 1.5)
+			g._count("lr:loop")
+			g.play("jackpot")
+		return true
+	if id == "outlane_l" and kick_lit and ball.vel.y > 0.0:
+		kick_lit = false
+		g._count("lr:kickback")
+		ball.vel = Vector2(1.4, -46.0)            # the laundry chute fires the ball back up the table
+		g.add(5000)
+		g.hud.message("LAUNDRY CHUTE", "KICKBACK", 1.3)
+		g.play("launch")
 		return true
 	if id.begins_with("outlane"):
 		g.say("charged", 20.0)
@@ -583,7 +625,9 @@ func _orbit(side: String) -> void:
 	g.view.flash_lamp("orbit_" + side, 0.8)
 	g.play("target")
 	g._earth()
-	if wizard or side == "l":
+	if side == "l":
+		loop_at = Time.get_ticks_msec()
+	if wizard or side == "r":
 		return
 	if g.multiball or bubbles > 0.0:
 		_jackpot("BUBBLE JACKPOT" if bubbles > 0.0 else "JACKPOT")
@@ -610,14 +654,33 @@ func _bag(ball: PinPhysics.Ball) -> void:
 		if portals.get("bag", false):
 			_portal("bag", "LUGGAGE PORTAL CLOSED")
 		return
-	bag_fed += 1
-	_award(40000 * bag_fed, "CHOMP", 1.4)
+	if g.multiball:
+		_jackpot("LUGGAGE JACKPOT")
+		return
 	g.say("furniture", 14.0)
-	if bag_fed >= 3:
+	if bag_fed < 2:
+		# Luggage Storage: the suitcase keeps this ball and a fresh one comes up the mail tube.
+		bag_fed += 1
+		_award(40000 * bag_fed, "BALL %d STORED" % bag_fed, 1.6)
+		captures.pop_back()
+		g.phys.remove_ball(ball)
+		g._serve(true)
+	else:
+		# The third ball bursts it open: all three come back out.
 		bag_fed = 0
 		_reset_drops()
 		_key("bag", "LUGGAGE STORAGE FULL")
-		_multiball(2, "EXCESS BAGGAGE", "ALL SHOTS SCORE JACKPOTS")
+		g.multiball = true
+		g.mb_quick = true
+		g.ball_save = 12.0
+		for i in range(2):
+			var b2 := g.phys.add_ball(out + Vector2(-0.6 + 1.2 * i, 0.3), Vector2(-4.0 + 8.0 * i, 13.0))
+			b2.age = 3.0
+		g.hud.message("EXCESS BAGGAGE", "3-BALL MULTIBALL", 2.4)
+		g._count("lr:lock_multiball")
+		g.play("multiball")
+		g.say("multiball", 5.0)
+		g.view.flash()
 	_sync()
 
 

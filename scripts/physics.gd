@@ -81,6 +81,7 @@ var sen_p: Array[Vector2] = []
 var sen_r := PackedFloat32Array()
 
 var ramp_zone: Array[Rect2] = []
+var ramp_dir: Array[Vector2] = []
 var ramp_pts: Array = []      # Array of PackedVector3Array (x, height, y)
 var ramp_len: Array = []      # Array of PackedFloat32Array, cumulative length
 var ramp_id: Array[String] = []
@@ -135,6 +136,8 @@ func setup(t: Dictionary) -> void:
 	for r in t["ramps"]:
 		var z: Array = r["zone"]
 		ramp_zone.append(Rect2(z[0], z[1], z[2] - z[0], z[3] - z[1]))
+		var rd: Array = r.get("dir", [0.0, -1.0])
+		ramp_dir.append(Vector2(rd[0], rd[1]).normalized())
 		ramp_id.append(r["id"])
 		var raw: Array[Vector3] = []
 		for p in r["path"]:
@@ -294,6 +297,8 @@ func step(dt: float) -> void:
 				b.still = 0.0
 				b.vel = Vector2(randf_range(-9.0, 9.0), randf_range(-16.0, -8.0))
 				events.append(["stuck", "", 0.0, b])
+				if OS.has_environment("PIN_DEBUG"):
+					print("STUCK ", b.pos.snapped(Vector2(0.1, 0.1)))
 		else:
 			b.still = 0.0
 
@@ -423,7 +428,7 @@ func _step_ball(b: Ball, h: float) -> void:
 			events.append(["mover", str(i), -vn, b])
 
 	# flippers
-	if py > 31.0 and px < lane_x:
+	if px < lane_x:
 		for f in flippers:
 			var qx := px - f.pivot.x
 			var qy := py - f.pivot.y
@@ -456,9 +461,10 @@ func _step_ball(b: Ball, h: float) -> void:
 				vy -= (1.0 + e) * vn * ny
 
 	# ramp entrances
-	if vy < -15.0:
+	if vy < -8.0:
 		for i in range(ramp_zone.size()):
-			if ramp_zone[i].has_point(Vector2(px, py)):
+			# a ramp catches a ball that is moving the way its entrance faces (straight up the table by default)
+			if vx * ramp_dir[i].x + vy * ramp_dir[i].y > 15.0 and ramp_zone[i].has_point(Vector2(px, py)):
 				b.state = ON_RAMP
 				b.ramp = i
 				b.ramp_s = 0.0

@@ -453,6 +453,8 @@ func _read_input(dt: float) -> void:
 			table_change.emit(1)
 	phys.flippers[0].pressed = fl
 	phys.flippers[1].pressed = fr
+	for i in range(2, phys.flippers.size()):          # upper flippers share their side's button
+		phys.flippers[i].pressed = fl if phys.flippers[i].sgn > 0.0 else fr
 	if joy_down > 0 and state == ATTRACT:
 		any_hold += dt
 	else:

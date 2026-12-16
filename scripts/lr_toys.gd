@@ -60,6 +60,11 @@ var ghosts: Array[Sprite3D] = []
 var charge := 0.0
 var alive_t := 0.0
 var jar_light: OmniLight3D
+var tub_h := 1.75
+var cap_ball: MeshInstance3D
+var cap_home := Vector3.ZERO
+var cap_t := 0.0
+var lock_balls: Array[MeshInstance3D] = []
 
 
 func setup(v: TableView, table: Dictionary) -> void:
@@ -71,6 +76,7 @@ func setup(v: TableView, table: Dictionary) -> void:
 	_tub()
 	_people()
 	_clock()
+	_balls()
 
 
 func _sprite(name: String, height: float, pos: Vector3) -> Sprite3D:
@@ -289,7 +295,9 @@ func set_boss(on: bool, n: int) -> void:
 
 # ------------------------------------------------------------------ bathtub
 func _tub() -> void:
-	tub = _model(DIR + "bathtub.glb", 3.3, view.p3(7.55, 12.6, 1.75))
+	var tp: Array = lr.get("tub", [7.55, 12.6])
+	tub_h = 1.35
+	tub = _model(DIR + "bathtub.glb", 2.5, view.p3(tp[0], tp[1], tub_h))
 	foam = CPUParticles3D.new()
 	foam.amount = 26
 	foam.lifetime = 2.2
@@ -360,6 +368,43 @@ func set_charge(f: float) -> void:
 
 func alive() -> void:
 	alive_t = 2.5
+
+
+func _balls() -> void:
+	## The captive ball in its lane, and the balls the suitcase is holding.
+	var sm := SphereMesh.new()
+	sm.radius = 0.53
+	sm.height = 1.06
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.92, 0.93, 0.96)
+	steel.metallic = 1.0
+	steel.roughness = 0.12
+	if lr.has("captive"):
+		var c: Array = lr["captive"]
+		cap_home = view.p3(c[0], c[1], 0.53)
+		cap_ball = MeshInstance3D.new()
+		cap_ball.mesh = sm
+		cap_ball.material_override = steel
+		cap_ball.position = cap_home
+		add_child(cap_ball)
+	var bg: Array = lr["bag"]
+	for i in range(2):
+		var mi := MeshInstance3D.new()
+		mi.mesh = sm
+		mi.material_override = steel
+		mi.position = view.p3(bg[0] - 0.56 + 1.12 * i, bg[1] + 0.75, 0.53)
+		mi.visible = false
+		add_child(mi)
+		lock_balls.append(mi)
+
+
+func captive_hit() -> void:
+	cap_t = 0.35
+
+
+func set_locked(n: int) -> void:
+	for i in range(lock_balls.size()):
+		lock_balls[i].visible = i < n
 
 
 # ------------------------------------------------------------------ the hotel clock
@@ -485,7 +530,7 @@ func update(delta: float) -> void:
 	foam.speed_scale = 1.0 + 0.6 * tub_level + (2.2 if tub_over else 0.0)
 	foam.initial_velocity_max = 1.6 + (3.0 if tub_over else 0.6 * tub_level)
 	tub.rotation.z = 0.03 * sin(clock * 1.1) + (0.08 * sin(clock * 13.0) if tub_over else 0.0)
-	tub.position.y = 1.75 + 0.06 * sin(clock * 1.7)
+	tub.position.y = tub_h + 0.06 * sin(clock * 1.7)
 	# pianist
 	piano_t = maxf(0.0, piano_t - delta)
 	pianist.position.y = 2.5 + 0.07 * sin(clock * (4.0 + 6.0 * chaos)) + 0.5 * piano_t
@@ -519,6 +564,9 @@ func update(delta: float) -> void:
 	var shake := 0.05 * charge + 0.25 * minf(alive_t, 1.0)
 	for i in range(view.bumper_caps.size()):
 		view.bumper_caps[i].rotation.z = shake * sin(clock * (19.0 + 3.0 * i))
+	if cap_ball:
+		cap_t = maxf(0.0, cap_t - delta)
+		cap_ball.position = cap_home + Vector3(0, 0, -0.55 * sin(cap_t / 0.35 * PI))
 	# the clock: the hour hand creeps toward six, the minute hand never stops
 	hand_a = lerp_angle(hand_a, float(hour) * TAU / 12.0, minf(1.0, delta * 1.5))
 	hand_hour.rotation.y = -hand_a

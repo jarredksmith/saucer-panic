@@ -61,6 +61,8 @@ var after_storm := 0.0
 var was_multiball := false
 var panhandle := false
 var lightning_t := 3.0
+var loop_at := -10000
+var cap_at := 0
 
 
 func setup(game: Game) -> void:
@@ -332,7 +334,11 @@ func lamps() -> void:
 	v.set_lamp("ramp_r", 3 if land_mode > 0.0 else 1)
 	v.set_lamp("orbit_r", 3 if kick_lit > 0.0 else 1)
 	v.set_lamp("orbit_l", 2)
-	v.set_lamp("outlane_r", 2 if horseshoe else 0)
+	v.set_lamp("outlane_r", 1 if horseshoe else 0)
+	v.set_lamp("cap", 0 if horseshoe else 3)
+	v.set_lamp("alley", 2)
+	for i in range(2):
+		v.set_lamp("lock%d" % i, 1 if i < whale_n else 0)
 	if wizard:
 		var where := {"whale": "whale", "oil": "oil", "road": "ramp_l", "land": "ramp_r", "bedlam": "orbit_r"}
 		for k in where:
@@ -352,6 +358,8 @@ func handle(kind: String, id: String, val: float, ball: PinPhysics.Ball) -> bool
 		"target":
 			if id.begins_with("drop"):
 				_drop(int(id.substr(4)))
+			elif id == "stand_cap":
+				_captive()
 			else:
 				_stadium(id.substr(6))
 			return true
@@ -406,8 +414,26 @@ func _sling(side: String) -> void:
 		if saloon_n >= 12 and not horseshoe:
 			saloon_n = 0
 			horseshoe = true
-			g.hud.message("LUCKY HORSESHOE", "RIGHT OUTLANE SAVES", 1.8)
+			g.hud.message("LUCKY HORSESHOE", "RIGHT OUTLANE KICKBACK", 1.8)
 			g.play("target")
+
+
+func _captive() -> void:
+	var now := Time.get_ticks_msec()
+	if now - cap_at < 400:
+		return
+	cap_at = now
+	g.play("target")
+	g.view.stand_hit("cap")
+	if toys:
+		toys.captive_hit()
+	if horseshoe:
+		_award(10000, "STORM CELLAR", 1.0)
+	else:
+		horseshoe = true
+		g._count("ok:captive")
+		g.add(15000)
+		g.hud.message("STORM CELLAR", "LUCKY HORSESHOE KICKBACK LIT", 1.6)
 
 
 func _reset_drops() -> void:
@@ -499,8 +525,9 @@ func _ramp(side: String) -> void:
 			_award(10000 * road_combo, "ROAD TRIP COMBO %dX" % road_combo, 1.3)
 		else:
 			g.add(_v(10000 * road_combo))
-			g.hud.message(ROAD_STOPS[road_n], "STOP %d OF 6" % (road_n + 1), 1.6)
-			road_n += 1
+			# the side ramp is a hard shot from the upper flipper, so each one covers two stops
+			road_n = mini(road_n + 2, 6)
+			g.hud.message(ROAD_STOPS[road_n - 1], "STOP %d OF 6" % road_n, 1.6)
 			g.say("route", 25.0)
 			if road_n >= 6:
 				road_mode = 30.0
@@ -570,13 +597,23 @@ func _sensor(id: String, speed: float, ball: PinPhysics.Ball) -> bool:
 		return true
 	if id.begins_with("orbit"):
 		if ball.vel.y < -4.0 and ball.age > 2.0:
+			if id == "orbit_l":
+				loop_at = Time.get_ticks_msec()
 			_orbit(id.substr(6))
+		elif id == "orbit_r" and ball.vel.y > 4.0 and Time.get_ticks_msec() - loop_at < 3500 and not wizard:
+			loop_at = -10000                     # up the left side, round the top and down the right
+			_award(40000, "TORNADO ALLEY LOOP", 1.5)
+			g._count("ok:loop")
+			g.play("jackpot")
+			_light_twister()
 		return true
-	if id == "outlane_r" and horseshoe:
+	if id == "outlane_r" and horseshoe and ball.vel.y > 0.0:
 		horseshoe = false
-		g.ball_save = maxf(g.ball_save, 4.0)
+		ball.vel = Vector2(-1.4, -46.0)           # the horseshoe kicks the ball back up the table
+		g._count("ok:kickback")
 		g.add(5000)
-		g.hud.message("LUCKY HORSESHOE", "", 1.2)
+		g.hud.message("LUCKY HORSESHOE", "KICKBACK", 1.3)
+		g.play("launch")
 		return true
 	return false     # inlanes, outlanes and the spinner behave as on every table
 
@@ -656,14 +693,34 @@ func _whale(ball: PinPhysics.Ball) -> void:
 		if wiz_left.get("whale", false):
 			_wizard_shot("whale", "BLUE WHALE SAVED")
 		return
-	whale_n += 1
-	_award(30000 * mini(whale_n, 3), "WHALE OF A SHOT", 1.6)
 	g.say("whale", 10.0)
 	_light_twister()
-	if whale_n >= 3:
+	if g.multiball:
+		_award(75000, "WHALE JACKPOT", 1.4)
+		return
+	if whale_n < 2:
+		# the whale keeps this ball; a fresh one is served
+		whale_n += 1
+		_award(30000 * whale_n, "BALL %d SWALLOWED" % whale_n, 1.6)
+		captures.pop_back()
+		g.phys.remove_ball(ball)
+		g._serve(true)
+	else:
+		# the third ball is too much: it spits all three back
 		whale_n = 0
 		_mission("whale", "WHALE OF A TIME")
-		_multiball(2, "WHALE MULTIBALL", "ALL SHOTS SCORE JACKPOTS")
+		g.multiball = true
+		g.mb_quick = true
+		g.ball_save = 12.0
+		var front := Vector2(g.table["ok"]["whale"][0], 17.9)
+		for i in range(2):
+			var b2 := g.phys.add_ball(front + Vector2(-0.6 + 1.2 * i, 0.3), Vector2(-4.0 + 8.0 * i, 13.0))
+			b2.age = 3.0
+		g.hud.message("WHALE MULTIBALL", "3 BALLS", 2.4)
+		g._count("ok:whale_multiball")
+		g.play("multiball")
+		g.say("multiball", 5.0)
+		g.view.flash()
 
 
 func _twister(ball: PinPhysics.Ball) -> void:

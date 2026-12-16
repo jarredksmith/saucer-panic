@@ -104,23 +104,30 @@ A road trip across a miniature Oklahoma with a twister growing in the middle of 
 - **The twister** (centre bay): any progress elsewhere lights it. Each lit shot raises it one
   EF level, and every level adds 20% to all scores and darkens the sky.
 - **Six missions**, in any order. Each one lights a city on the state map and adds a bonus multiplier.
-  - **Route 66** (left ramp): 6 shots finish the road trip and start 30 seconds of highway jackpots.
+  - **Route 66** (side ramp, shot from the upper flipper): each shot covers 2 of the 6 stops.
+    The sixth starts 30 seconds of highway jackpots.
   - **Black Gold** (left bay): drop O-I-L to start the pumpjack, then shoot the bay. The third
     shot is a gusher and a 2-ball multiball.
-  - **Blue Whale** (right bay): feed it 3 times for a 2-ball multiball. It spits the ball out up top.
+  - **Blue Whale** (right bay): a ball lock. It swallows two balls and keeps them; the third
+    makes it spit all three back for Whale Multiball.
   - **Land Run** (right ramp): 5 shots stake a claim and start 30 seconds of Land Rush.
   - **Bison** (bumpers): 30 hits start a 25-second stampede at 5X.
-  - **Bedlam** (targets, upper right): 10 yards a hit, 100 yards is a touchdown. Then the right
+  - **Bedlam** (targets, upper left, shot from the upper flipper): 10 yards a hit, 100 yards is a touchdown. Then the right
     orbit kicks the extra point. Two touchdowns win it.
 - **Left orbit** collects whatever flavour the soda bottle is showing. Either orbit moves the
   storm chaser; three moves intercept the storm.
 - **Top lanes**: the flashing one after a launch is the Panhandle skill shot. Both lanes light 2X scoring.
-- **Slingshots**: the fair on the left hands out prizes, the saloon on the right earns a
-  Lucky Horseshoe that saves the right outlane once.
+- **Upper flipper** (left side, on the left button): everything that drops out of the upper
+  playfield rolls down the roof, through the left alley and onto it.
+- **Storm cellar** (captive ball, far right): knock the captive ball to light the Lucky
+  Horseshoe kickback. A lit right outlane fires the ball back into play. The saloon slingshot
+  can also earn it.
+- **Tornado Alley Loop**: up the left orbit, round the top and down the right side.
+- **Slingshots**: the fair on the left hands out prizes.
 - **EF5: THE BIG ONE**: with all six missions done, a lit shot at EF4 starts the wizard mode.
   Four balls, six rescues (one at each mission), then the twister for the Eye of the Storm.
 
-Left out of the brief for now: an upper flipper, the gas-pump plunger gauge, and some of the
+Left out of the brief for now: the gas-pump plunger gauge, and some of the
 hidden jokes. The launch skill shot has two tiers, not three.
 
 ## Rules: The Last Resort
@@ -130,14 +137,20 @@ You are the night manager of a haunted Art Deco hotel. Survive until sunrise.
 - **Six jobs**, in any order. Each earns a golden room key and moves the hotel clock on an hour.
   The later it gets, the stranger the hotel: flickering lights, drifting ghosts, a changing mood.
   - **Room Service** (left ramp): 5 deliveries, then 30 seconds of Room Service Rush.
-  - **Housekeeping** (right ramp): 4 messes, then Do Not Disturb (2X scoring, 30 seconds).
-  - **Possessed Luggage** (left bay): drop B-A-G, feed it 3 balls for Excess Baggage multiball.
+  - **Housekeeping** (side ramp, shot from the upper flipper): 4 messes, then Do Not Disturb (2X scoring, 30 seconds).
+  - **Possessed Luggage** (left bay): drop B-A-G to open it. It is a ball lock: it keeps two
+    balls, and the third releases all three for Excess Baggage multiball.
   - **Laboratory** (jar bumpers): 30 hits for IT'S ALIVE multiball.
   - **Phantom Lounge** (piano keys, upper right): hit the lit key 6 times, then Piano Panic.
-  - **Reception Bell** (right bay): 13 rings summon The Owner; 3 more beat him.
+  - **Reception Bell** (target on the front desk, centre right): 13 rings summon The Owner; 3 more beat him.
 - **The elevator** (centre bay) rides to a random floor, B to 12. Most floors help a job along;
   now and then it gets stuck.
-- **The bath** (right orbit): 3 loops overflow it for Bubble Trouble jackpots.
+- **Upper flipper** (right side, on the right button): the upper playfield drains down the
+  roof, through the right alley and onto it. It shoots the piano keys and the Housekeeping ramp.
+- **Laundry chute** (captive ball, far left): knock the captive ball to light the kickback.
+  A lit left outlane fires the ball back into play. It starts every game lit.
+- **Grand Tour Loop**: up the left orbit, round the top and down the right side.
+- **The bath** (left orbit): 3 loops overflow it for Bubble Trouble jackpots.
 - **3:00 AM, The Witching Hour**: the third key starts a 3-ball multiball.
 - **Floor 13**: with all six keys the elevator opens on 13. Four balls, six portals to close
   (one at each job), then 13 rings of the golden bell, then the elevator for Late Checkout.
