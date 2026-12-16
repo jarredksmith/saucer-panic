@@ -16,10 +16,16 @@ frames the table to use the full height. Messages still drop in at the top for a
 Unplug the display and the score panel comes back. To force it either way, start the game with
 `--compact=1` or `--compact=0`.
 
-## Flashing
+## Updating
 
-Flash `saucer-panic-backbox.bin` at address **0x0** (chip: ESP32). This replaces whatever is on
-the board now.
+After the first flash the Pi keeps the display up to date by itself. `pi/play.sh` asks the
+display which firmware it has before each game and, if `git pull` brought a newer one, flashes
+it over the same USB cable (about 30 seconds). Colour and flip settings are kept.
+To flash by hand from the Pi: `pi/backbox_update.sh --force`. It needs `esptool`, which the
+script installs with apt the first time.
+
+A brand-new board needs one flash from a computer: `saucer-panic-backbox.bin` at address
+**0x0** (chip: ESP32). That replaces whatever is on the board.
 
 ## If the picture looks wrong
 
@@ -34,6 +40,7 @@ The choice is remembered.
 ## Changing it
 
 - `firmware/` is a PlatformIO project. `src/render.h` holds the screen layout.
+- `tools/build_backbox.sh` rebuilds the art, the firmware and its version stamp in one go.
 - `python3 tools/build_backbox_art.py` rebuilds the pictures (`src/art.h`) from each table's backglass.
   Add new tables to the list at the top of that script, then rebuild and reflash.
 - `sim/sim.cpp` runs the same drawing code on a desktop and writes a picture of the screen:

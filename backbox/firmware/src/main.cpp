@@ -10,6 +10,7 @@
 #include <SPI.h>
 #include <Preferences.h>
 #include "render.h"
+#include "version.h"
 
 static const int PIN_SCK = 14, PIN_MOSI = 13, PIN_MISO = 12, PIN_CS = 15, PIN_DC = 2, PIN_LIGHT = 21;
 static const int PIN_BOOT = 0, PIN_LED_R = 4, PIN_LED_G = 16, PIN_LED_B = 17;
@@ -104,6 +105,10 @@ void loop() {
         }
         line[line_len] = 0;
         line_len = 0;
+        if (line[0] == 'V' && line[1] == 0) {          // the Pi asks which firmware this is
+            Serial.printf("V,%s\n", FW_VERSION);
+            continue;
+        }
         char cmd = 0;
         int r = backbox_parse(st, line, now, &cmd);
         last_line_at = now;

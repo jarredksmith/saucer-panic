@@ -8,6 +8,7 @@ display, so the display can be plugged in at any time, and the game runs the sam
   backbox_bridge.py            run the bridge (pi/play.sh starts it for you)
   backbox_bridge.py colour     try the next colour setting on the display
   backbox_bridge.py flip       turn the display's picture upside down
+  backbox_bridge.py version    print the firmware version the display reports (blank if it is too old to say)
   backbox_bridge.py --port /dev/ttyUSB0 ...   use one particular port
 """
 import glob, os, select, socket, sys, termios, time
@@ -44,6 +45,35 @@ def main():
         i = args.index("--port")
         wanted = args[i + 1]
         del args[i:i + 2]
+    if args and args[0] == "version":
+        path = find_port(wanted)
+        if not path:
+            sys.exit(2)                                     # no display plugged in
+        fd = open_serial(path)
+        time.sleep(2.2)                                     # the board restarts when the port opens
+        try:
+            os.read(fd, 4096)                               # throw away its start-up chatter
+        except OSError:
+            pass
+        got = b""
+        for attempt in range(3):
+            os.write(fd, b"V\n")
+            end = time.time() + 0.7
+            while time.time() < end:
+                try:
+                    got += os.read(fd, 256)
+                except OSError:
+                    time.sleep(0.02)
+                at = got.find(b"V,")
+                if at >= 0 and b"\n" in got[at:]:
+                    break
+            at = got.find(b"V,")
+            if at >= 0 and b"\n" in got[at:]:
+                break
+        os.close(fd)
+        if b"V," in got:
+            print(got[got.find(b"V,") + 2:].split(b"\n")[0].decode("ascii", "replace").strip())
+        return
     if args and args[0] in ("colour", "color", "flip"):
         path = find_port(wanted)
         if not path:
