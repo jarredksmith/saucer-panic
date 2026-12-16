@@ -46,7 +46,7 @@ For a 2.8" ESP32 "cheap yellow display" (86 x 50 mm board). See `backbox/README.
 | Part | File | Print orientation | Qty |
 |---|---|---|---|
 | Backbox with display window | `stl/backbox_display.stl` (replaces `backbox.stl`) | Front face on the bed, as exported | 1 |
-| Display clamp | `stl/display_clamp.stl` | Flat | 2 |
+| Display clamp | `stl/display_clamp.stl` (one) or `stl/display_clamps_x2.stl` (both on one plate) | Flat | 2 |
 
 Extra hardware: 4 x M3x8 screws.
 
