@@ -104,7 +104,8 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	var swap: Dictionary = t.get("sfx", {})
 	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
 			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus",
-			"glitch", "growl", "powerdown", "moo", "thunder", "siren", "gusher", "gulp", "cheer", "whinny", "wind"]:
+			"glitch", "growl", "powerdown", "moo", "thunder", "siren", "gusher", "gulp", "cheer", "whinny", "wind",
+			"ding", "doors", "chomp", "bubbles", "piano", "zap", "organ"]:
 		var path := "res://assets/sfx/%s.wav" % n
 		if adir != "" and ResourceLoader.exists(adir + String(swap.get(n, n)) + ".mp3"):
 			path = adir + String(swap.get(n, n)) + ".mp3"
@@ -132,6 +133,9 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	add_child(music)
 	if String(features.get("rules", "")) == "oklahoma":
 		rules = OkRules.new()
+		rules.setup(self)
+	elif String(features.get("rules", "")) == "lastresort":
+		rules = LrRules.new()
 		rules.setup(self)
 	var mv = features.get("mover", null)
 	if mv is Dictionary:
@@ -317,6 +321,8 @@ func _after_bonus() -> void:
 		return
 	ball_num += 1
 	if ball_num > BALLS_PER_GAME:
+		if rules and rules.has_method("final_bonus"):
+			score += rules.final_bonus()      # the guests' reviews are worth points
 		state = OVER
 		state_time = 0.0
 		last_score = score
@@ -326,6 +332,8 @@ func _after_bonus() -> void:
 			play("extra")
 		else:
 			hud.message("GAME OVER", Hud.commas(score), 4.5)
+		if rules and rules.has_method("game_over"):
+			rules.game_over()
 		say("gameover")
 		view.set_blackout(false)
 		_save()

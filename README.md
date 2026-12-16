@@ -122,6 +122,30 @@ A road trip across a miniature Oklahoma with a twister growing in the middle of 
 Left out of the brief for now: an upper flipper, the gas-pump plunger gauge, and some of the
 hidden jokes. The launch skill shot has two tiers, not three.
 
+## Rules: The Last Resort
+
+You are the night manager of a haunted Art Deco hotel. Survive until sunrise.
+
+- **Six jobs**, in any order. Each earns a golden room key and moves the hotel clock on an hour.
+  The later it gets, the stranger the hotel: flickering lights, drifting ghosts, a changing mood.
+  - **Room Service** (left ramp): 5 deliveries, then 30 seconds of Room Service Rush.
+  - **Housekeeping** (right ramp): 4 messes, then Do Not Disturb (2X scoring, 30 seconds).
+  - **Possessed Luggage** (left bay): drop B-A-G, feed it 3 balls for Excess Baggage multiball.
+  - **Laboratory** (jar bumpers): 30 hits for IT'S ALIVE multiball.
+  - **Phantom Lounge** (piano keys, upper right): hit the lit key 6 times, then Piano Panic.
+  - **Reception Bell** (right bay): 13 rings summon The Owner; 3 more beat him.
+- **The elevator** (centre bay) rides to a random floor, B to 12. Most floors help a job along;
+  now and then it gets stuck.
+- **The bath** (right orbit): 3 loops overflow it for Bubble Trouble jackpots.
+- **3:00 AM, The Witching Hour**: the third key starts a 3-ball multiball.
+- **Floor 13**: with all six keys the elevator opens on 13. Four balls, six portals to close
+  (one at each job), then 13 rings of the golden bell, then the elevator for Late Checkout.
+  Progress is kept if you have to come back for a second try.
+- **Reviews**: the guests rate your shift at the end of the game, and the stars are worth a bonus.
+
+Left out of the brief for now: separate missions for each of the 13 floors, the swinging
+chandelier, moving portraits and opening corridor doors.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the

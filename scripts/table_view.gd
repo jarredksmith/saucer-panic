@@ -59,6 +59,7 @@ var mover_hit_t := 0.0
 var ball_glows: Array[MeshInstance3D] = []
 var glow_col := Color(1.0, 0.5, 0.1)
 var ok_toys: OkToys           # the Oklahoma table's animated models
+var lr_toys: LrToys           # The Last Resort's animated models
 var weather_tint := Color(1, 1, 1)
 var weather_lum := 1.0
 
@@ -615,6 +616,11 @@ func _saucer() -> void:
 		ok_toys = OkToys.new()
 		add_child(ok_toys)
 		ok_toys.setup(self, table)
+	elif toy_kind == "lastresort":
+		saucer_home = p3(sc[0], sc[1], 0.0)
+		lr_toys = LrToys.new()
+		add_child(lr_toys)
+		lr_toys.setup(self, table)
 	elif toy_kind == "exit":
 		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
 		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
@@ -893,6 +899,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	saucer_sink = move_toward(saucer_sink, 1.0 if saucer_dead else 0.0, delta * 0.9)
 	if toy_kind == "oklahoma":
 		ok_toys.update(delta)
+	elif toy_kind == "lastresort":
+		lr_toys.update(delta)
 	elif toy_kind == "exit":
 		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
 		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05

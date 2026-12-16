@@ -44,6 +44,7 @@ class Table:
         self.ramps, self.bumpers, self.lane_x = [], [], []
         self.dark, self.holes, self.captions = [], [], []
         self.underlays = []          # painted shapes that go under the inserts: (points, fill, outline, width)
+        self.decals = []             # functions (draw, overlay image) that paint extra art under the inserts
         self.extra = {}
 
     # ---- geometry primitives
@@ -413,6 +414,127 @@ def oklahoma():
     return t, out
 
 
+def lastresort():
+    """THE LAST RESORT. A haunted hotel on the same skeleton as Oklahoma: three bays between the
+    ramps (luggage, elevator, reception bell), laboratory jars upper left, the lounge's piano
+    keys upper right, and the hotel clock in the open centre."""
+    t = Table("lastresort")
+    t.shell()
+    t.guides()
+    t.seg((C, 3.2), (C, 5.5), h=0.7)
+    t.post((C, 3.2), 0.2)
+    t.post((C, 5.5), 0.2)
+    for i, lx in enumerate((-2.7, 1.3)):
+        t.lane_x.append(lx)
+        t.sensor("lane%d" % i, (lx, 3.9), 1.2)
+        t.insert("lane%d" % i, (lx, 6.1), 0.48, (1.0, 0.3, 0.25), "VAC")
+    t.pop_bumpers([(-5.2, 9.0), (-2.4, 8.4), (-4.0, 11.4)])
+    sa, sb = (1.7, 11.7), (5.0, 9.7)                         # three piano keys on a sloping wall
+    for i, key in enumerate("abc"):
+        p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
+        t.insert("note%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.55, (p[0][1] + p[1][1]) / 2 - 0.95), 0.38, (0.5, 1.0, 0.6))
+    t.post(sa, 0.2)
+    t.post(sb, 0.2)
+    roof = lambda x: 13.2 + 0.414 * abs(x - C)
+    t.seg((C, 13.2), (-6.5, 15.6))
+    t.seg((C, 13.2), (mx(-6.5), 15.6))
+    t.post((C, 13.2), 0.2)
+    ident = lambda x: x
+    t.ramp_lane(ident, "l")
+    t.ramp_lane(mx, "r")
+    x_bag, x_el, x_bell = -3.1, C, 1.7
+    for x in (-1.9, 0.5):
+        t.seg((x, roof(x)), (x, 17.3))
+        t.post((x, 17.3), 0.18)
+    for i in range(3):                                       # B-A-G drop targets across the luggage bay
+        t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
+    t.sensor("bag", (x_bag, 15.6), 0.55)
+    t.sensor("elevator", (x_el, 15.3), 0.6)
+    t.seg((0.5, 15.5), (2.9, 15.5), k="stand_bell", h=0.9, e=0.75)     # the reception bell: a bash target
+    t.holes += [((x_bag, 15.6), (255, 200, 40)), ((x_el, 15.3), (170, 110, 255))]
+    t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (40, 20, 8, 215)))
+    t.dark.append(([(-1.9, roof(-1.9)), (C, 13.2), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (24, 8, 44, 215)))
+    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 15.5), (0.5, 15.5)], (60, 44, 10, 225)))
+    for m in (ident, mx):
+        t.dark.append(([(m(-4.3), roof(m(-4.3))), (m(-6.5), 15.6), (m(-6.5), 18.6), (m(-4.3), 18.4)], (70, 10, 20, 150)))
+    t.insert("bag", (x_bag, 19.1), 0.7, (1.0, 0.75, 0.2), shape="arrow")
+    t.insert("elevator", (x_el, 19.1), 0.8, (0.7, 0.45, 1.0), shape="arrow")
+    t.insert("bell", (x_bell, 19.1), 0.7, (1.0, 0.85, 0.25), shape="arrow")
+    for i in range(5):                                       # room service doors down the left
+        t.insert("door%d" % i, (-7.45, 19.3 + i * 0.95), 0.36, (1.0, 0.3, 0.25), str(201 + i)[-1])
+    for i in range(4):                                       # housekeeping messes down the right
+        t.insert("mess%d" % i, (mx(-7.45), 19.3 + i * 0.95), 0.36, (0.7, 0.4, 1.0))
+    for i in range(3):                                       # bathtub fill level
+        t.insert("tub%d" % i, (mx(-7.45), 23.6 + i * 0.95), 0.36, (0.35, 1.0, 0.4))
+    # the hotel clock, with the six golden room keys beside it
+    cc, cr = (C, 23.9), 2.35
+
+    def clock(d, ov):
+        cx, cy = px(cc)
+        r = cr * PPU
+        for i in range(24):                                  # sunburst behind the face
+            a = math.radians(i * 15)
+            d.line([(cx, cy), (cx + math.cos(a) * r * 1.32, cy + math.sin(a) * r * 1.32)], fill=(214, 170, 70, 150), width=5)
+        d.ellipse([cx - r * 1.1, cy - r * 1.1, cx + r * 1.1, cy + r * 1.1], fill=(120, 84, 22, 255))
+        d.ellipse([cx - r * 1.04, cy - r * 1.04, cx + r * 1.04, cy + r * 1.04], fill=(232, 190, 90, 255))
+        d.ellipse([cx - r * 0.94, cy - r * 0.94, cx + r * 0.94, cy + r * 0.94], fill=(244, 236, 214, 255))
+        d.ellipse([cx - r * 0.56, cy - r * 0.56, cx + r * 0.56, cy + r * 0.56], outline=(200, 170, 110, 255), width=3)
+        numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+        for i, n in enumerate(numerals):
+            a = math.radians(i * 30 - 90)
+            d.text((cx + math.cos(a) * r * 0.75, cy + math.sin(a) * r * 0.75), n, font=font("Oswald-Bold", 21),
+                   fill=(40, 26, 12, 255), anchor="mm")
+            d.line([(cx + math.cos(a) * r * 0.9, cy + math.sin(a) * r * 0.9),
+                    (cx + math.cos(a) * r * 0.94, cy + math.sin(a) * r * 0.94)], fill=(40, 26, 12, 255), width=4)
+        # midnight to six is the night shift: shade that half of the dial
+        d.pieslice([cx - r * 0.54, cy - r * 0.54, cx + r * 0.54, cy + r * 0.54], -90, 90, fill=(60, 30, 100, 70))
+
+    t.decals.append(clock)
+    for i in range(6):
+        side = -1 if i < 3 else 1
+        ang = [-28, 0, 28][i % 3]
+        kxp = cc[0] + side * 3.35 * math.cos(math.radians(ang))
+        kyp = cc[1] + 3.35 * math.sin(math.radians(ang))
+        t.insert("key%d" % i, (kxp, kyp), 0.44, (1.0, 0.82, 0.25), "KEY")
+    t.lower_playfield("HOTEL", letter_col=(1.0, 0.8, 0.3), extra_pos=(C, 32.0))
+    t.captions = [
+        ("ROOM SERVICE", (-5.9, 21.3), 16, (255, 235, 200)), ("HOUSEKEEPING", (mx(-5.9), 21.3), 16, (255, 235, 200)),
+        ("LUGGAGE", (x_bag, 18.05), 17, (255, 215, 120)), ("ELEVATOR", (x_el, 18.05), 17, (215, 180, 255)),
+        ("RING BELL", (x_bell, 18.05), 17, (255, 230, 140)), ("LABORATORY", (-6.2, 13.3), 18, (190, 255, 190)),
+        ("PHANTOM LOUNGE", (4.2, 13.4), 17, (190, 255, 190)), ("BATH", (mx(-9.15), 20.9), 15, (150, 255, 170)),
+    ]
+    base = "res://assets/tables/lastresort/"
+    t.extra = {
+        "title": ["THE LAST", "RESORT"], "name": "THE LAST RESORT",
+        "scoop": [x_el, 15.3], "scoop_eject": [x_el, 17.7],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "lastresort",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.86, 0.45], "title_outline": [0.18, 0.05, 0.25],
+            "rubber": [0.6, 0.1, 0.16], "trim": [0.95, 0.78, 0.35], "apron_color": [0.05, 0.05, 0.06],
+            "bumper_glow": [0.75, 0.4, 1.0], "beam": [1.0, 0.8, 0.3],
+        },
+        "text": {"intro": ["THE LAST RESORT", "YOUR SHIFT BEGINS"], "letters_done": ["EXTENDED STAY", "EXTRA BALL"],
+                 "letters_again": "EXTENDED STAY", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
+        "features": {"rules": "lastresort"},
+        "lr": {"bag": [x_bag, 15.6], "elevator": [x_el, 15.3], "bell": [x_bell, 15.5], "clock": [cc[0], cc[1], cr],
+               "top_exit": [4.3, 6.9], "roof_peak": [C, 13.2]},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_insurance", "multiball": "v_multiball",
+                  "housekeeping": "v_housekeeping", "luggage": "v_luggage", "elevator": "v_elevator",
+                  "complaint": "v_complaint", "pool": "v_pool", "charged": "v_charged", "furniture": "v_furniture",
+                  "breakfast": "v_breakfast", "reservation": "v_reservation", "shift": "v_shift"},
+    }
+    d = A("tables", "lastresort")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (40, 8, 14, 230), "chevron": (240, 200, 110, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -476,6 +598,8 @@ def render(t, out):
     for pts, fill, outline, width in t.underlays:
         d.polygon([px(p) for p in pts], fill=fill)
         d.line([px(p) for p in pts] + [px(pts[0])], fill=outline, width=width, joint="curve")
+    for fn in t.decals:
+        fn(d, ov)
     for pts, col in t.dark:                      # closed-off areas, so the walls read clearly
         d.polygon([px(p) for p in pts], fill=col)
     for (hc, col) in t.holes:
@@ -550,6 +674,9 @@ def render(t, out):
     # cut-out standees: each sheet is a 3 x 2 grid of separate figures on a transparent background
     names = {"sprites1.png": ["cow", "tractor", "barn", "mailbox", "chair", "chicken"],
              "sprites2.png": ["wagon", "truck", "bottle", "driller", "football", "ufo"]}
+    if t.id == "lastresort":
+        names = {"sprites1.png": ["vampire", "werewolf", "mummy", "invisible", "birthday", "bellhop"],
+                 "sprites2.png": ["owner", "pianist", "witch", "sock", "duck", "manager"]}
     for sheet, ids in names.items():
         if not os.path.exists(raw(sheet)):
             continue
@@ -587,6 +714,28 @@ def render(t, out):
         r_ = 250 - len(bands) * 13
         rd.ellipse([256 - r_, 256 - r_, 256 + r_, 256 + r_], fill=(0, 0, 0, 0))
         rb.filter(ImageFilter.GaussianBlur(2.5)).save(dst("rainbow.png"))
+    if t.id == "lastresort":
+        # brass accordion gate for the elevator doors: a diamond lattice with see-through gaps
+        gt = Image.new("RGBA", (128, 512), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(gt)
+        for k_ in range(-8, 12):
+            gd.line([(0, k_ * 64), (128, k_ * 64 + 128)], fill=(235, 190, 90, 255), width=7)
+            gd.line([(128, k_ * 64), (0, k_ * 64 + 128)], fill=(205, 160, 70, 255), width=7)
+        gd.rectangle([0, 0, 127, 511], outline=(240, 200, 100, 255), width=9)
+        gt.save(dst("gate.png"))
+        # floor dial: B and 1 to 13 round a half circle
+        dl = Image.new("RGBA", (680, 340), (0, 0, 0, 0))
+        dd_ = ImageDraw.Draw(dl)
+        dd_.pieslice([10, 10, 670, 670], 180, 360, fill=(130, 90, 26, 255))
+        dd_.pieslice([24, 24, 656, 656], 180, 360, fill=(246, 238, 216, 255))
+        dd_.pieslice([250, 250, 430, 430], 180, 360, fill=(130, 90, 26, 255))
+        for i_ in range(14):
+            a_ = math.pi - math.pi * i_ / 13.0
+            x_, y_ = 340 + math.cos(a_) * 262, 340 - math.sin(a_) * 262
+            y_ = min(y_, 318)
+            dd_.text((x_, y_), "B" if i_ == 0 else str(i_), font=font("Oswald-Bold", 40 if i_ < 13 else 46),
+                     fill=(150, 20, 20, 255) if i_ == 13 else (40, 26, 12, 255), anchor="mm")
+        dl.save(dst("dial.png"))
     debug_map(t)
 
 
@@ -690,7 +839,7 @@ def synth_sfx():
     save("bonus", tone(1046, 0.08, 20, "sq") * 0.4)
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)

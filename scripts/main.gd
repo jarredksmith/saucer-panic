@@ -16,7 +16,7 @@ const VW := 600
 const VH := 1024
 const SETTINGS := "user://settings.cfg"
 const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json",
-		"res://assets/tables/oklahoma/table.json"]
+		"res://assets/tables/oklahoma/table.json", "res://assets/tables/lastresort/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D
@@ -330,7 +330,7 @@ func _shot_map() -> void:
 						if ev[0] in ["ramp_enter", "target", "bumper", "drain", "mover"]:
 							first = "%s %s" % [ev[0], id]
 						elif ev[0] == "sensor" and (id.begins_with("orbit") or id == "scoop" or id.begins_with("lane")
-								or id == "spinner" or id == "noclip" or id in ["oilhole", "tornado", "whale"]):
+								or id == "spinner" or id == "noclip" or id in ["oilhole", "tornado", "whale", "bag", "elevator"]):
 							first = "sensor " + id
 					phys.events.clear()
 					if first != "" or not phys.balls.has(ball):
