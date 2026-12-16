@@ -9,7 +9,7 @@ A 3D-printable tabletop cabinet for Saucer Panic, sized for a Bambu P1S (256 mm 
 | Base | `stl/base.stl` | Floor on the bed, as exported | 1 |
 | Deck | `stl/deck.stl` | Outside face on the bed, as exported | 1 |
 | Backbox | `stl/backbox.stl` | Front face on the bed, as exported | 1 |
-| Leg | `stl/leg.stl` | Wide end on the bed, as exported | 4 |
+| Leg | `stl/leg.stl` (one leg) or `stl/legs_x4.stl` (all four on one plate) | Wide end on the bed, as exported | 4 |
 
 No supports are needed. 0.2 mm layers, 3 walls, 15% infill is plenty.
 
