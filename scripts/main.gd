@@ -31,9 +31,12 @@ var fancy := true
 var table_index := 0
 var view_mode := 0
 var switching := false
+var backbox: Backbox
 
 
 func _ready() -> void:
+	backbox = Backbox.new()
+	add_child(backbox)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -197,6 +200,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
+	if not switching and is_instance_valid(game) and is_instance_valid(hud):
+		backbox.update(_delta, table_index, game, hud)
 	if args.has("shot"):
 		if args.has("play") and frames == 5:
 			game.bot = true

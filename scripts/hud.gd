@@ -143,7 +143,13 @@ func set_score(score: int, info: String) -> void:
 	info_lbl.text = info
 
 
+var msg_serial := 0     # counts messages, so the backbox display can tell when a new one arrives
+var msg_last := ""
+
+
 func message(top: String, bottom := "", secs := 2.0) -> void:
+	msg_serial += 1
+	msg_last = top
 	msg_lbl.text = top
 	msg_sub.text = bottom
 	msg_time = secs

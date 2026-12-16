@@ -38,3 +38,20 @@ The M3 screws cut their own thread in the printed holes.
 Every dimension is a named number at the top of `build_cabinet.py`. Edit, then run
 `python3 cabinet/build_cabinet.py`. `GLASS_ABOVE_EARS` is the one to measure on your own display:
 it sets how tall the display bosses are, so that the glass ends up flush with the deck.
+
+## Optional: score display in the backbox
+
+For a 2.8" ESP32 "cheap yellow display" (86 x 50 mm board). See `backbox/README.md` for the firmware.
+
+| Part | File | Print orientation | Qty |
+|---|---|---|---|
+| Backbox with display window | `stl/backbox_display.stl` (replaces `backbox.stl`) | Front face on the bed, as exported | 1 |
+| Display clamp | `stl/display_clamp.stl` | Flat | 2 |
+
+Extra hardware: 4 x M3x8 screws.
+
+1. Lay the backbox face down. Put the display in screen-down so the picture shows through the window, with the USB sockets on the edge toward the bottom of the backbox.
+2. Lay a clamp across each short end of the board, the long side of the clamp over the board, and drive two screws through it into the bosses. Before the last turn, slide the board until the lit picture is centred in the window (there is 2 mm of play each way). Snug is enough; do not bow the board.
+3. Run the USB cable down through the cable slot with the speaker lead and plug it into the Pi.
+
+The window is sized for the lit part of the screen (57.6 x 43.2 mm) and assumes it sits near the middle of the board. The bosses are 5 mm tall, a little less than the thickness of screen plus board, so the clamps press the board down. If your board is loose under the clamps, add a strip of foam tape.

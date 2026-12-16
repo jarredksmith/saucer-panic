@@ -51,6 +51,14 @@ BB_FACE = 2.4
 ART_W, ART_H, ART_RECESS = 124.0, 78.0, 0.8
 
 # hardware
+# backbox score display: ESP32-2432S028 "cheap yellow display" (optional)
+CYD_PCB_L, CYD_PCB_W = 86.0, 50.0     # circuit board, long and short side
+CYD_VIEW_L, CYD_VIEW_W = 57.6, 43.2   # lit part of the screen
+CYD_VIEW_FIT = 0.5                    # window is this much bigger than the lit area, each way
+CYD_SLIDE = 2.0                       # room to slide the board sideways while lining the picture up
+CYD_BOSS_H = 5.0                      # height of the clamp bosses; just under the screen-plus-board thickness
+CYD_TOP_GAP = 8.0                     # board's top edge below the inside of the roof
+
 PILOT_M3 = 2.7           # M3 screw cutting its own thread into the plastic
 CLEAR_M3 = 3.5
 PILOT_M25 = 2.2          # Raspberry Pi standoffs
@@ -202,7 +210,7 @@ def deck_in_place(deck):
 BB_Y0 = L - BB_D            # front face of the backbox
 
 
-def make_backbox_in_place():
+def make_backbox_in_place(cyd=False):
     z0 = H_FRONT - 2.0
     top = slope_z(L) + BB_H
     shell = box(W, BB_D, top - z0, y=BB_Y0, z=z0)
@@ -215,7 +223,26 @@ def make_backbox_in_place():
     body = above_slope(body + foot)
     cuts = []
     art_z = top - WALL - 6.0 - ART_H
-    cuts.append(box(ART_W, ART_RECESS + 1, ART_H, y=BB_Y0 - 1.0, z=art_z))
+    if not cyd:
+        cuts.append(box(ART_W, ART_RECESS + 1, ART_H, y=BB_Y0 - 1.0, z=art_z))
+    else:
+        cz = top - WALL - CYD_TOP_GAP - CYD_PCB_W / 2.0          # centre of the screen
+        ww, wh = CYD_VIEW_L + 2 * CYD_VIEW_FIT, CYD_VIEW_W + 2 * CYD_VIEW_FIT
+        # window, widening toward the front so the edge does not shade the picture
+        inner = box(ww, 0.01, wh, y=BB_Y0 + BB_FACE + 0.5, z=cz - wh / 2.0)
+        mid = box(ww, 0.01, wh, y=BB_Y0 + 1.0, z=cz - wh / 2.0)
+        outer = box(ww + 3.2, 0.01, wh + 3.2, y=BB_Y0 - 0.6, z=cz - wh / 2.0 - 1.6)
+        cuts.append(Manifold.batch_hull([inner, mid]))
+        cuts.append(Manifold.batch_hull([mid, outer]))
+        # a shallow frame line around the window, for looks
+        frame = box(ww + 18.0, 0.5 + 1.0, wh + 18.0, y=BB_Y0 - 1.0, z=cz - wh / 2.0 - 9.0) \
+            - box(ww + 15.0, 3.0, wh + 15.0, y=BB_Y0 - 1.5, z=cz - wh / 2.0 - 7.5)
+        cuts.append(frame)
+        bx = CYD_PCB_L / 2.0 + CYD_SLIDE + 4.0                    # bosses sit just past the ends of the board
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                body = body + cyl_y(8.0, CYD_BOSS_H + 0.2, sx * bx, BB_Y0 + BB_FACE - 0.2, cz + sz * 12.0)
+                cuts.append(cyl_y(PILOT_M3, CYD_BOSS_H + BB_FACE - 1.0, sx * bx, BB_Y0 + 1.0 + 0.01, cz + sz * 12.0))
     for i in range(9):                                            # speaker grille
         cuts.append(box(2.4, BB_FACE + 2, 12.0, x=-24.0 + i * 6.0, y=BB_Y0 - 1.0, z=slope_z(L) + 7.0))
     for sx in (-1, 1):
@@ -224,6 +251,24 @@ def make_backbox_in_place():
         cuts.append(cyl_z(7.0, 200.0, sx * POST_X, py, slope_z(py) + 4.0 / math.cos(ANGLE)))  # driver access from above
     cuts.append(box(14.0, 9.0, 12.0, x=0.0, y=L - 24.5, z=slope_z(L - 20.0) - 2.0))          # speaker cable
     return body - union(cuts)
+
+
+def make_cyd_clamp():
+    """Flat bar that holds one end of the display board. Two needed."""
+    bar = box(18.0, 34.0, 3.0, x=0.0, y=-17.0)
+    holes = [cyl_z(CLEAR_M3, 5.0, 4.0, sy * 12.0, -1.0) for sy in (-1, 1)]
+    return bar - union(holes)
+
+
+def cyd_solid(top):
+    """The display board, screen, parts on its back and a USB plug below it, for the clash check."""
+    cz = top - WALL - CYD_TOP_GAP - CYD_PCB_W / 2.0
+    y = BB_Y0 + BB_FACE
+    return union([
+        box(70.0, 4.6, CYD_PCB_W, y=y, z=cz - CYD_PCB_W / 2.0),                       # screen
+        box(CYD_PCB_L + 2 * CYD_SLIDE, 1.6 + 8.0, CYD_PCB_W, y=y + 4.6, z=cz - CYD_PCB_W / 2.0),   # board and parts
+        box(CYD_PCB_L, 8.0, 34.0, y=y + 6.2, z=cz - CYD_PCB_W / 2.0 - 34.0),          # plug and cable bend below
+    ])
 
 
 def backbox_for_print(bb):
@@ -245,6 +290,17 @@ def main():
     save(base, "base.stl")
     save(deck, "deck.stl")
     save(backbox_for_print(bb), "backbox.stl")
+    bb_cyd = make_backbox_in_place(cyd=True)
+    save(backbox_for_print(bb_cyd), "backbox_display.stl")
+    save(make_cyd_clamp(), "display_clamp.stl")
+    top = slope_z(L) + BB_H
+    cyd = cyd_solid(top)
+    for name, other in (("backbox", bb_cyd), ("deck", deck_in_place(deck)), ("base", base)):
+        v = (cyd ^ other).volume()
+        if v > 1.0:
+            print("CLASH: backbox display and the %s overlap by %.0f mm3" % (name, v))
+    whole_cyd = union([base, deck_in_place(deck), bb_cyd] + [leg.mirror([0, 0, 1]).translate([lx, ly, 0]) for (lx, ly) in LEG_POS])
+    save(whole_cyd.translate([0, 0, LEG_H]), "assembled_preview_display.stl")
     save(leg, "leg.stl")
     # the assembled model, for checking and for pictures
     parts = [base, deck_in_place(deck), bb]
