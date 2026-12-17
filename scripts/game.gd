@@ -59,6 +59,9 @@ var hold_time := 0.0
 var quit_hold := 0.0       # how long Start and Launch have been held together
 var start_tap := false
 const QUIT_SECS := 2.0
+const OFF_SECS := 3.0
+var off_hold := 0.0
+var both_flips := false
 const TILT_ENABLED := false      # no tilt penalty: nudge as much as you like
 var start_mb_on_release := false
 var combo_side := ""
@@ -390,7 +393,9 @@ func tick(dt: float) -> void:
 
 	match state:
 		ATTRACT:
-			if any_hold > 3.0:
+			if _off_check(dt):
+				pass
+			elif any_hold > 3.0:
 				_begin_setup()
 			elif Input.is_action_just_pressed("start") or bot:
 				start_game()
@@ -423,6 +428,35 @@ func tick(dt: float) -> void:
 	if state == ATTRACT:
 		info = "HIGH " + Hud.commas(high_score)
 	hud.set_score(score, info)
+
+
+func _off_check(dt: float) -> bool:
+	## On the title screen, holding both flipper buttons for three seconds shuts the machine down
+	## cleanly, so the power can be pulled without harming the memory card.
+	if bot or not (Input.is_action_pressed("flip_l") and Input.is_action_pressed("flip_r")):
+		off_hold = 0.0
+		return false
+	off_hold += dt
+	any_hold = 0.0
+	if off_hold >= OFF_SECS:
+		off_hold = -1000.0
+		hud.message("SHUTTING DOWN", "WAIT FOR THE SCREEN TO GO DARK", 30.0)
+		power_off()
+	elif off_hold > 0.5:
+		hud.message("HOLD TO SHUT DOWN", "%d" % int(ceil(OFF_SECS - off_hold)), 0.3)
+	return true
+
+
+func power_off() -> void:
+	# only ever powers off a Raspberry Pi, never a desktop the game is being tried on
+	var model := FileAccess.open("/proc/device-tree/model", FileAccess.READ)
+	if model == null or not model.get_as_text().contains("Raspberry Pi"):
+		print("power off requested (ignored: not a Raspberry Pi)")
+		off_hold = 0.0
+		hud.message("SHUT DOWN", "ONLY WORKS ON THE CABINET", 2.0)
+		return
+	OS.create_process("sh", ["-c", "sleep 1; systemctl poweroff || sudo -n poweroff"])
+	get_tree().create_timer(0.6).timeout.connect(get_tree().quit)
 
 
 func _quit_check(dt: float) -> void:
@@ -463,13 +497,20 @@ func _read_input(dt: float) -> void:
 	if fl and not phys.flippers[0].pressed and phys.flippers_enabled:
 		play("flipper")
 		_rotate_lanes(-1)
-		if state == ATTRACT and not bot:
-			table_change.emit(-1)
 	if fr and not phys.flippers[1].pressed and phys.flippers_enabled:
 		play("flipper")
 		_rotate_lanes(1)
-		if state == ATTRACT and not bot:
+	# On the title screen a tap of one flipper changes the table. It acts on release, and not
+	# at all if both were down together, so holding both (to shut down) never changes the table.
+	if state == ATTRACT and not bot:
+		if fl and fr:
+			both_flips = true
+		if phys.flippers[0].pressed and not fl and not both_flips:
+			table_change.emit(-1)
+		if phys.flippers[1].pressed and not fr and not both_flips:
 			table_change.emit(1)
+		if not fl and not fr:
+			both_flips = false
 	phys.flippers[0].pressed = fl
 	phys.flippers[1].pressed = fr
 	for i in range(2, phys.flippers.size()):          # upper flippers share their side's button
