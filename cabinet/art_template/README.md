@@ -56,3 +56,18 @@ Hide or delete the guide groups before printing, or keep `guide-cut` for a cutti
 - The back of the backbox is open and has no panel. The underside and the legs have none either.
 - The cabinet's outside corners are square, so panels meet edge to edge. Trim to the red line.
 - 3D prints vary by a few tenths of a millimetre. Measure one printed panel before a large print run.
+
+## All panels on one sheet
+
+`sheets/` holds every panel laid out on a single print sheet, built by
+`python3 tools/build_art_sheet.py`:
+
+| File | Sheet | Gap between pieces |
+|---|---|---|
+| `all_panels_16x20in` | 16 x 20 in (406.4 x 508 mm), 4800 x 6000 px at 300 dpi | 3 mm |
+| `all_panels_18x24in` | 18 x 24 in (457.2 x 609.6 mm), 5400 x 7200 px at 300 dpi | 6 mm |
+
+Each comes as SVG, PDF, PNG, a mask PNG and a `_placement.csv` giving every panel's
+trim box in millimetres and pixels. The panels need 391 x 405 mm including bleed. The two
+sides are mirror images and cannot interlock, so they are stacked and the rear, front and
+backbox top sit in the empty corners above them. No panel is turned.
