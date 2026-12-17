@@ -1,0 +1,8 @@
+file,panel,trim_w_mm,trim_h_mm,canvas_w_mm,canvas_h_mm,png_w_px,png_h_px,trim_left_px,trim_top_px,trim_w_px,trim_h_px
+side_left,Left side,240.00,197.00,244,201,2928,2412,24,24,2880.0,2364.0
+side_right,Right side,240.00,197.00,244,201,2928,2412,24,24,2880.0,2364.0
+front,Front,140.00,62.00,144,66,1728,792,24,24,1680.0,744.0
+rear,Rear of the base,140.00,92.00,144,96,1728,1152,24,24,1680.0,1104.0
+deck,Deck (around the screen),140.00,207.60,144,212,1728,2544,24,24,1680.0,2491.2
+backbox_front,Backbox front,140.00,109.25,144,114,1728,1368,24,24,1680.0,1311.0
+backbox_top,Backbox top,140.00,34.00,144,38,1728,456,24,24,1680.0,408.0
