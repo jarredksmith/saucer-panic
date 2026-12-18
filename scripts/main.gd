@@ -33,6 +33,10 @@ var table_index := 0
 var view_mode := 0
 var switching := false
 var backbox: Backbox
+var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
+var sharp := 0.0        # render scale; 0 picks it from the screen so the picture is never enlarged
+var fps_t := 0.0
+var fps_n := 0
 var compact := false   # score lives on the backbox display, so the main screen shows only the table
 
 
@@ -49,6 +53,15 @@ func _ready() -> void:
 	var fullscreen: bool = cf.get_value("display", "fullscreen", on_pi)
 	fancy = cf.get_value("display", "glow", not on_pi)
 	fill = cf.get_value("display", "fill", on_pi)
+	aa = int(cf.get_value("display", "aa", 4))
+	sharp = float(cf.get_value("display", "scale", 0.0))
+	# --aa=0|2|4 and --scale=1.0..2.0 (0 = automatic) are remembered once given
+	if args.has("aa") or args.has("scale"):
+		aa = int(args.get("aa", str(aa)))
+		sharp = float(args.get("scale", str(sharp)))
+		cf.set_value("display", "aa", aa)
+		cf.set_value("display", "scale", sharp)
+		cf.save(SETTINGS)
 	table_index = clampi(int(cf.get_value("game", "table", 0)), 0, TABLES.size() - 1)
 	view_mode = int(cf.get_value("game", "view", 0))
 	if not cf.has_section_key("display", "fill") or not FileAccess.file_exists(SETTINGS):
@@ -77,7 +90,9 @@ func _ready() -> void:
 	vp.size = Vector2i(VW, VH)
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.msaa_3d = Viewport.MSAA_DISABLED if on_pi else Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_4X if aa >= 4 else (Viewport.MSAA_2X if aa >= 2 else Viewport.MSAA_DISABLED)
+	vp.size_2d_override = Vector2i(VW, VH)      # the score display and menus keep their 600x1024 layout
+	vp.size_2d_override_stretch = true
 	add_child(vp)
 	screen = Sprite2D.new()
 	screen.texture = vp.get_texture()
@@ -197,8 +212,18 @@ func _layout() -> void:
 			screen.scale = Vector2(win.y / VW, win.x / VH)
 		else:
 			screen.scale = Vector2(win.x / VW, win.y / VH)
-	print("display: screen=%s window=%s rotate=%d fill=%s scale=%s" % [
-		DisplayServer.screen_get_size(), win, rot, fill, screen.scale])
+	# Render at the size the picture is shown, so the 3D scene is never enlarged afterwards.
+	var s := sharp
+	if s <= 0.0:
+		s = clampf(maxf(screen.scale.x, screen.scale.y), 1.0, 1.6)
+	if sharp <= 0.0 and (args.has("shot") or args.has("sim") or args.has("shots")):
+		s = 1.0
+	var want := Vector2i(roundi(VW * s), roundi(VH * s))
+	if vp.size != want:
+		vp.size = want
+	screen.scale /= s
+	print("display: screen=%s window=%s rotate=%d fill=%s render=%s aa=%d" % [
+		DisplayServer.screen_get_size(), win, rot, fill, vp.size, aa])
 
 
 func _physics_process(delta: float) -> void:
@@ -209,6 +234,13 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
+	if args.has("fps"):
+		fps_t += _delta
+		fps_n += 1
+		if fps_t >= 5.0:
+			print("fps: %.0f" % (fps_n / fps_t))
+			fps_t = 0.0
+			fps_n = 0
 	if not switching and is_instance_valid(game) and is_instance_valid(hud):
 		backbox.update(_delta, table_index, game, hud)
 		var want := backbox.linked

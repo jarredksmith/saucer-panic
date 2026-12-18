@@ -260,6 +260,8 @@ func _playfield() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(20, 40)
 	pf_mat = _unshaded(Color(1, 1, 1), _tex("playfield", "res://assets/art/playfield.jpg"))
+	# seen at a slant, so it needs mipmaps and anisotropic filtering to stay sharp without shimmering
+	pf_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_add(pm, pf_mat, Vector3(0, 0, 20))
 
 
