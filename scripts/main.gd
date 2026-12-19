@@ -146,6 +146,7 @@ func load_table(index: int) -> void:
 	vp.add_child(view)
 	view.lite = args.has("lite")
 	view.nomodels = args.has("nomodels")
+	view.bake_on = args.has("bake")
 	view.build(table, fancy)
 	if args.has("tris"):
 		_tally.call_deferred()
@@ -312,6 +313,8 @@ func _layout() -> void:
 	var want := Vector2i(roundi(VW * s), roundi(VH * s))
 	if vp.size != want:
 		vp.size = want
+		if is_instance_valid(view):
+			view.bake.call_deferred()
 	screen.scale /= s
 	print("display: screen=%s window=%s rotate=%d fill=%s render=%s aa=%d" % [
 		DisplayServer.screen_get_size(), win, rot, fill, vp.size, aa])

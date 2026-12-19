@@ -47,6 +47,29 @@ var theme: Dictionary = {}
 var env: Environment
 var pf_mat: StandardMaterial3D
 var view_mode := 0
+# Baked scenery. The parts of the table that never move (playfield, walls, rails, posts,
+# cabinet, ramps) are drawn once, fully lit and smoothed, into a picture. From then on each of
+# them just shows its own patch of that picture, which costs a fraction of lighting them every
+# frame and looks smoother. Moving parts are still drawn live and are hidden correctly behind
+# the scenery, because the scenery's shapes are still there.
+var bake_on := false
+var baking := false
+var static_parts: Array = []      # [node, its own material]
+var bake_mat: ShaderMaterial
+var bake_vp: SubViewport
+var bake_cam: Camera3D
+var bake_serial := 0
+const BAKE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D bake : source_color, filter_nearest;
+uniform vec3 tint = vec3(1.0);
+uniform float flash = 0.0;
+void fragment() {
+	vec3 c = texture(bake, SCREEN_UV).rgb;
+	ALBEDO = c * tint + c * flash;
+}
+"""
 var nomodels := false   # test switch: hide the imported 3D models to measure what they cost
 var lite := false       # test switch: no sky reflections and plain texture filtering
 var compact := false    # no score panel on screen: frame the table to use the full height
@@ -77,14 +100,21 @@ func build(t: Dictionary, fancy: bool) -> void:
 	toy_kind = theme.get("toy", "saucer")
 	glow_col = _tc("bumper_glow", Color(1.0, 0.5, 0.1))
 	_environment(fancy)
+	var n0 := get_child_count()
 	_playfield()
 	_walls()
 	_cabinet()
+	var n1 := get_child_count()
 	_bumpers()
 	_targets()
 	_slings()
 	_flippers()
+	var n2 := get_child_count()
 	_ramps()
+	var n3 := get_child_count()
+	for i in range(n0, n3):
+		if i < n1 or i >= n2:
+			_collect_static(get_child(i))
 	_saucer()
 	_lamps()
 	_balls()
@@ -92,6 +122,88 @@ func build(t: Dictionary, fancy: bool) -> void:
 	if lite:
 		_cheapen(self)
 	_slim(self)
+	bake.call_deferred()
+
+
+func _collect_static(node: Node) -> void:
+	if node == plunger:
+		return
+	if node is GeometryInstance3D:
+		static_parts.append([node, node.material_override])
+	for c in node.get_children():
+		_collect_static(c)
+
+
+func _see_through(node: GeometryInstance3D, own: Material) -> bool:
+	var m: Material = own
+	if m == null and node is MeshInstance3D and node.mesh and node.mesh.get_surface_count() > 0:
+		m = node.mesh.surface_get_material(0)
+	elif m == null and node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
+		m = node.multimesh.mesh.surface_get_material(0)
+	return m is BaseMaterial3D and (m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX)
+
+
+func bake() -> void:
+	## Takes the picture of the scenery. Called after building, and again whenever the camera
+	## or the picture size changes.
+	if not bake_on or not is_inside_tree():
+		return
+	bake_serial += 1
+	var mine := bake_serial
+	baking = true
+	var roots := {}
+	for e in static_parts:
+		e[0].material_override = e[1]
+		e[0].visible = true
+		var top: Node = e[0]
+		while top.get_parent() != self:
+			top = top.get_parent()
+		roots[top] = true
+	# everything that moves stays out of the picture
+	var hidden: Array = []
+	for c in get_children():
+		if c is Node3D and c.visible and not roots.has(c) and not (c is Camera3D or c is Light3D):
+			hidden.append(c)
+			c.visible = false
+	var live := get_viewport()
+	if bake_vp == null:
+		bake_vp = SubViewport.new()
+		bake_vp.world_3d = live.find_world_3d()
+		bake_vp.msaa_3d = Viewport.MSAA_4X
+		bake_cam = Camera3D.new()
+		bake_vp.add_child(bake_cam)
+		add_child(bake_vp)
+	bake_vp.size = live.size
+	bake_cam.global_transform = cam.global_transform
+	bake_cam.projection = cam.projection
+	bake_cam.fov = cam.fov
+	bake_cam.size = cam.size
+	bake_cam.near = cam.near
+	bake_cam.far = cam.far
+	bake_cam.keep_aspect = cam.keep_aspect
+	bake_cam.current = true
+	bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	if mine == bake_serial:
+		var tex := ImageTexture.create_from_image(bake_vp.get_texture().get_image())
+		if bake_mat == null:
+			bake_mat = ShaderMaterial.new()
+			var sh := Shader.new()
+			sh.code = BAKE_SHADER
+			bake_mat.shader = sh
+		bake_mat.set_shader_parameter("bake", tex)
+		for e in static_parts:
+			if _see_through(e[0], e[1]):
+				e[0].visible = false          # its colour is already in the picture behind it
+			else:
+				e[0].material_override = bake_mat
+		baking = false
+	for c in hidden:
+		if is_instance_valid(c):
+			c.visible = true
 
 
 func _slim(node: Node) -> void:
@@ -300,6 +412,7 @@ func set_view(mode: int) -> void:
 			cam.fov = 43.0 if compact else 44.0
 			cam.position = Vector3(0.0, 30.0, 61.0)
 			cam.look_at(Vector3(0.0, 0.0, 17.6 if compact else 15.0), Vector3.UP)
+	bake.call_deferred()
 
 
 func _playfield() -> void:
@@ -983,11 +1096,21 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	dark = move_toward(dark, 1.0 if blackout else 0.0, delta * 2.5)
 	var fl := (0.35 * flicker * (1.0 if fmod(clock * 23.0, 1.0) > 0.5 else 0.3))
 	var lum := clampf(1.0 - 0.86 * dark - fl, 0.08, 1.0) * weather_lum
-	pf_mat.albedo_color = Color(lum, lum, lum * (1.0 - 0.1 * dark)) * weather_tint
-	env.ambient_light_energy = 0.75 * lum
-	# general illumination flash
 	gi_flash = maxf(0.0, gi_flash - delta)
-	gi_light.light_energy = 1.15 * lum + 2.2 * gi_flash
+	var pf_col := Color(lum, lum, lum * (1.0 - 0.1 * dark)) * weather_tint
+	if baking:
+		# the picture of the scenery is taken with the lights at their normal level
+		pf_mat.albedo_color = Color.WHITE
+		env.ambient_light_energy = 0.75
+		gi_light.light_energy = 1.15
+	else:
+		pf_mat.albedo_color = pf_col
+		env.ambient_light_energy = 0.75 * lum
+		# general illumination flash
+		gi_light.light_energy = 1.15 * lum + 2.2 * gi_flash
+		if bake_mat:
+			bake_mat.set_shader_parameter("tint", Vector3(pf_col.r, pf_col.g, pf_col.b))
+			bake_mat.set_shader_parameter("flash", 0.5 * gi_flash)
 	# lamps
 	var blink := 1.0 if fmod(clock, 0.5) < 0.25 else 0.0
 	var fast := 1.0 if fmod(clock, 0.16) < 0.08 else 0.0
