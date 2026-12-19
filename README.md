@@ -39,7 +39,8 @@ top-down with the whole table in view, and a low player's-eye view. The choice i
 
 ### Picture quality
 
-The 3D picture is smoothed with 4x MSAA and rendered at the size it is shown. The game watches
+The 3D picture is smoothed with 4x MSAA. On a desktop it is also rendered at the size it is
+shown; a Raspberry Pi keeps the native 600x1024 render size. The game watches
 its own frame rate: if the machine cannot keep up it steps the quality down by itself and
 remembers the step that worked. To choose by hand instead (also remembered):
 

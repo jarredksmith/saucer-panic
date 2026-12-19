@@ -69,7 +69,9 @@ func _ready() -> void:
 				cf.erase_section_key("display", key)
 		cf.save(SETTINGS)
 	q_auto = not cf.has_section_key("display", "aa")
-	q_level = clampi(int(cf.get_value("display", "level", 0)), 0, QUALITY.size() - 1)
+	# A Pi starts one step down (smoothing on, native render size); the larger render size is
+	# a 64% bigger job and is only used there when asked for with --scale=0.
+	q_level = clampi(int(cf.get_value("display", "level", 1 if on_pi else 0)), 0, QUALITY.size() - 1)
 	aa = int(cf.get_value("display", "aa", QUALITY[q_level][0]))
 	sharp = float(cf.get_value("display", "scale", QUALITY[q_level][1]))
 	if args.has("aa") or args.has("scale"):

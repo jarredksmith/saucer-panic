@@ -11,6 +11,7 @@ var cam: Camera3D
 var lamp_ids: Array[String] = []
 var lamp_idx := {}
 var lamp_col: Array[Color] = []
+var lamp_shown: PackedFloat32Array = []
 var lamp_mode := PackedByteArray()     # 0 off, 1 on, 2 blink, 3 fast blink
 var lamp_flash := PackedFloat32Array()
 var lamp_mm: MultiMesh
@@ -735,6 +736,7 @@ func _lamps() -> void:
 		var s: float = float(it["r"]) * 3.1
 		lamp_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(s, 1, s)), p3(it["p"][0], it["p"][1], 0.03)))
 		lamp_mm.set_instance_color(i, Color.BLACK)
+		lamp_shown.append(0.0)
 	var m := _unshaded(Color(1, 1, 1), load("res://assets/art/glow.png"))
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -749,8 +751,8 @@ func _balls() -> void:
 	var sm := SphereMesh.new()
 	sm.radius = float(table["ball_r"])
 	sm.height = sm.radius * 2.0
-	sm.radial_segments = 20
-	sm.rings = 10
+	sm.radial_segments = 32      # the ball is the thing the eye follows, so it gets a round outline
+	sm.rings = 16
 	var bm := _mat(Color(0.97, 0.97, 1.0), 1.0, 0.06)
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1.7, 1.7)
@@ -953,4 +955,6 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		if lamp_flash[i] > 0.0:
 			lamp_flash[i] -= delta
 			v = fast
-		lamp_mm.set_instance_color(i, lamp_col[i] * v)
+		if lamp_shown[i] != v:                    # only touch the lamp buffer when a lamp really changes
+			lamp_shown[i] = v
+			lamp_mm.set_instance_color(i, lamp_col[i] * v)
