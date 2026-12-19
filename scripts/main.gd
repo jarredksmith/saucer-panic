@@ -35,8 +35,16 @@ var switching := false
 var backbox: Backbox
 var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
 var sharp := 0.0        # render scale; 0 picks it from the screen so the picture is never enlarged
-var fps_t := 0.0
-var fps_n := 0
+var fps_label: Label
+# Picture quality steps, best first. Unless a setting was chosen by hand, the game starts at the
+# best one and steps down by itself whenever the machine cannot keep up.
+const QUALITY := [[4, 0.0], [4, 1.0], [2, 1.0], [0, 1.0]]
+var q_auto := true
+var q_level := 0
+var q_t := 0.0
+var q_n := 0
+var q_slow := 0
+var q_settle := 6.0
 var compact := false   # score lives on the backbox display, so the main screen shows only the table
 
 
@@ -53,10 +61,19 @@ func _ready() -> void:
 	var fullscreen: bool = cf.get_value("display", "fullscreen", on_pi)
 	fancy = cf.get_value("display", "glow", not on_pi)
 	fill = cf.get_value("display", "fill", on_pi)
-	aa = int(cf.get_value("display", "aa", 4))
-	sharp = float(cf.get_value("display", "scale", 0.0))
-	# --aa=0|2|4 and --scale=1.0..2.0 (0 = automatic) are remembered once given
+	# --aa=0|2|4 and --scale=1.0..2.0 (0 = fit the screen) fix the quality by hand and are
+	# remembered; --auto goes back to letting the game choose.
+	if args.has("auto"):
+		for key in ["aa", "scale", "level"]:
+			if cf.has_section_key("display", key):
+				cf.erase_section_key("display", key)
+		cf.save(SETTINGS)
+	q_auto = not cf.has_section_key("display", "aa")
+	q_level = clampi(int(cf.get_value("display", "level", 0)), 0, QUALITY.size() - 1)
+	aa = int(cf.get_value("display", "aa", QUALITY[q_level][0]))
+	sharp = float(cf.get_value("display", "scale", QUALITY[q_level][1]))
 	if args.has("aa") or args.has("scale"):
+		q_auto = false
 		aa = int(args.get("aa", str(aa)))
 		sharp = float(args.get("scale", str(sharp)))
 		cf.set_value("display", "aa", aa)
@@ -90,7 +107,7 @@ func _ready() -> void:
 	vp.size = Vector2i(VW, VH)
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.msaa_3d = Viewport.MSAA_4X if aa >= 4 else (Viewport.MSAA_2X if aa >= 2 else Viewport.MSAA_DISABLED)
+	_set_aa()
 	vp.size_2d_override = Vector2i(VW, VH)      # the score display and menus keep their 600x1024 layout
 	vp.size_2d_override_stretch = true
 	add_child(vp)
@@ -189,6 +206,64 @@ func _bind_inputs() -> void:
 		InputMap.action_add_event(action, j)
 
 
+func _set_aa() -> void:
+	vp.msaa_3d = Viewport.MSAA_4X if aa >= 4 else (Viewport.MSAA_2X if aa >= 2 else Viewport.MSAA_DISABLED)
+
+
+func _watch_speed(delta: float) -> void:
+	## Counts frames; if two four-second stretches in a row run well under the screen's rate,
+	## drops to the next quality step and remembers it.
+	if args.has("shot") or args.has("sim") or args.has("shots"):
+		return
+	if switching:
+		q_settle = 3.0
+		return
+	if q_settle > 0.0:
+		q_settle -= delta
+		q_t = 0.0
+		q_n = 0
+		return
+	q_t += delta
+	q_n += 1
+	if q_t < 4.0:
+		return
+	var fps := q_n / q_t
+	q_t = 0.0
+	q_n = 0
+	if args.has("fps"):
+		print("fps: %.0f  (aa=%d render=%s%s)" % [fps, aa, vp.size, " auto" if q_auto else ""])
+		if fps_label == null:
+			fps_label = Label.new()
+			fps_label.add_theme_font_size_override("font_size", 22)
+			fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			fps_label.add_theme_constant_override("outline_size", 6)
+			fps_label.position = Vector2(8, 4)
+			var layer := CanvasLayer.new()
+			layer.layer = 50
+			vp.add_child(layer)
+			layer.add_child(fps_label)
+		fps_label.text = "%.0f FPS  AA %d  %dx%d" % [fps, aa, vp.size.x, vp.size.y]
+	if not q_auto or q_level >= QUALITY.size() - 1:
+		return
+	var rate := DisplayServer.screen_get_refresh_rate()
+	if not (rate >= 30.0 and rate <= 60.0):      # unknown (it can come back as NaN) or faster than the game needs
+		rate = 60.0
+	q_slow = q_slow + 1 if fps < rate * 0.85 else 0
+	if q_slow >= 2:
+		q_slow = 0
+		q_level += 1
+		aa = QUALITY[q_level][0]
+		sharp = QUALITY[q_level][1]
+		_set_aa()
+		_layout()
+		q_settle = 3.0
+		var cf := ConfigFile.new()
+		cf.load(SETTINGS)
+		cf.set_value("display", "level", q_level)
+		cf.save(SETTINGS)
+		print("picture quality lowered to step %d (aa=%d render=%s): %.0f fps was too slow" % [q_level, aa, vp.size, fps])
+
+
 func _layout() -> void:
 	var win := get_viewport_rect().size
 	var rot := rotate_deg
@@ -234,13 +309,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if args.has("fps"):
-		fps_t += _delta
-		fps_n += 1
-		if fps_t >= 5.0:
-			print("fps: %.0f" % (fps_n / fps_t))
-			fps_t = 0.0
-			fps_n = 0
+	_watch_speed(_delta)
 	if not switching and is_instance_valid(game) and is_instance_valid(hud):
 		backbox.update(_delta, table_index, game, hud)
 		var want := backbox.linked

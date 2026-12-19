@@ -39,17 +39,17 @@ top-down with the whole table in view, and a low player's-eye view. The choice i
 
 ### Picture quality
 
-The 3D picture is smoothed with 4x MSAA and rendered at the size it is shown, so it is never
-enlarged afterwards. If the game feels slow on the Pi, trade some sharpness for speed. These
-are remembered once given:
+The 3D picture is smoothed with 4x MSAA and rendered at the size it is shown. The game watches
+its own frame rate: if the machine cannot keep up it steps the quality down by itself and
+remembers the step that worked. To choose by hand instead (also remembered):
 
 ```
 pi/run.sh --aa=2 --scale=1     # lighter
-pi/run.sh --aa=0 --scale=1     # the old, fastest setting
-pi/run.sh --aa=4 --scale=0     # back to the default (0 = automatic)
+pi/run.sh --aa=0 --scale=1     # fastest
+pi/run.sh --auto               # let the game choose again, starting from the best
 ```
 
-Add `--fps` to print the frame rate every five seconds.
+Add `--fps` to show the frame rate in the corner of the screen and in the terminal.
 
 ## Put it on the Raspberry Pi
 

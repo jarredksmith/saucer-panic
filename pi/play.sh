@@ -9,5 +9,6 @@ if [ -z "$BIN" ]; then echo "Godot is missing. Run:  bash $REPO/pi/install.sh"; 
 python3 "$REPO/pi/backbox_bridge.py" >/dev/null 2>&1 &
 BRIDGE=$!
 cd "$HOME"
-"$BIN" --main-pack "$REPO/dist/saucer-panic.pck" "$@"
+# Everything after the "--" reaches the game itself (for example --fps or --aa=2).
+"$BIN" --main-pack "$REPO/dist/saucer-panic.pck" -- "$@"
 kill "$BRIDGE" 2>/dev/null
