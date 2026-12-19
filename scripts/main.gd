@@ -328,6 +328,9 @@ func _process(_delta: float) -> void:
 	if args.has("bench"):
 		_bench(_delta)
 		return
+	if args.has("parts"):
+		_parts(_delta)
+		return
 	_watch_speed(_delta)
 	if not switching and is_instance_valid(game) and is_instance_valid(hud):
 		backbox.update(_delta, table_index, game, hud)
@@ -624,3 +627,93 @@ func _bench(delta: float) -> void:
 		get_tree().quit()
 		return
 	_bench_apply(BENCH[bench_i][1])
+
+
+# ------------------------------------------------------------------ --parts
+## Hides each part of the 3D scene in turn for two seconds and reports how much faster a frame
+## gets without it, most expensive first. Quits when done.
+var parts_list: Array = []
+var parts_i := -2
+var parts_t := 0.0
+var parts_n := 0
+var parts_base := 0.0
+var parts_rows: Array = []
+
+
+func _describe(node: Node) -> String:
+	var bits: Array = [node.get_class()]
+	var gi: Node = node
+	if not (node is GeometryInstance3D):
+		var found := node.find_children("*", "GeometryInstance3D", true, false)
+		bits.append("%d parts inside" % found.size())
+		if node.scene_file_path != "":
+			bits.append(node.scene_file_path.get_file())
+		gi = found[0] if found.size() > 0 else null
+	bits.append("%d tris" % _tris(node))
+	if gi is MeshInstance3D and gi.mesh and gi.mesh.get_surface_count() > 0:
+		bits.append(gi.mesh.get_class())
+		var m = gi.get_active_material(0)
+		if m is BaseMaterial3D:
+			bits.append("%s%s%s metal %.1f rough %.1f%s" % [
+				"unshaded" if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED else "lit",
+				" see-through" if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else "",
+				" additive" if m.blend_mode == BaseMaterial3D.BLEND_MODE_ADD else "",
+				m.metallic, m.roughness,
+				" tex " + m.albedo_texture.resource_path.get_file() if m.albedo_texture else ""])
+		var bb: AABB = gi.global_transform * gi.get_aabb()
+		bits.append("size %.0fx%.0fx%.0f at %.0f,%.0f,%.0f" % [bb.size.x, bb.size.y, bb.size.z, bb.get_center().x, bb.get_center().y, bb.get_center().z])
+	elif gi is MultiMeshInstance3D and gi.multimesh:
+		bits.append("%s x%d" % [gi.multimesh.mesh.get_class(), gi.multimesh.instance_count])
+	return ", ".join(bits)
+
+
+func _parts(delta: float) -> void:
+	if switching or not is_instance_valid(view):
+		return
+	parts_t += delta
+	if parts_i == -2:
+		if parts_t < 6.0:
+			return
+		aa = 0
+		_set_aa()
+		sharp = 1.0
+		_layout()
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		for c in view.get_children():
+			if c is Node3D and c.visible and not (c is Camera3D or c is Light3D or c is WorldEnvironment):
+				if c is GeometryInstance3D or c.find_children("*", "GeometryInstance3D", true, false).size() > 0:
+					parts_list.append(c)
+		print("parts: timing %d parts, about %d seconds" % [parts_list.size(), parts_list.size() * 2 + 5])
+		parts_i = -1
+		parts_t = 0.0
+		parts_n = 0
+		return
+	if parts_t < 0.4:
+		parts_n = 0
+		return
+	parts_n += 1
+	var span := 4.0 if parts_i == -1 else 2.0
+	if parts_t < span:
+		return
+	var ms := 1000.0 * (parts_t - 0.4) / parts_n
+	if parts_i == -1:
+		parts_base = ms
+		print("parts: everything shown: %.1f ms a frame" % ms)
+	else:
+		var node: Node3D = parts_list[parts_i]
+		parts_rows.append([parts_base - ms, _describe(node)])
+		node.visible = true
+	parts_i += 1
+	parts_t = 0.0
+	if parts_i >= parts_list.size():
+		parts_rows.sort_custom(func(a, b): return a[0] > b[0])
+		for r in parts_rows.slice(0, 14):
+			print("  saves %5.1f ms  %s" % r)
+		var rest := 0.0
+		for r in parts_rows.slice(14):
+			rest += r[0]
+		print("  the other %d parts together: %.1f ms" % [maxi(0, parts_rows.size() - 14), rest])
+		print("parts: done")
+		get_tree().quit()
+		return
+	parts_list[parts_i].visible = false
