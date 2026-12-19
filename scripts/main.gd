@@ -36,6 +36,7 @@ var backbox: Backbox
 var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
 var sharp := 0.0        # render scale; 0 picks it from the screen so the picture is never enlarged
 var fps_label: Label
+var lod := 6.0
 # Picture quality steps, best first. Unless a setting was chosen by hand, the game starts at the
 # best one and steps down by itself whenever the machine cannot keep up.
 const QUALITY := [[4, 0.0], [4, 1.0], [2, 1.0], [0, 1.0]]
@@ -110,6 +111,9 @@ func _ready() -> void:
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_set_aa()
+	# Imported models carry simpler versions of themselves; this picks them sooner. At this
+	# screen size the difference is not visible, and triangles are what a Pi 4 runs short of.
+	vp.mesh_lod_threshold = float(args.get("lod", str(lod)))
 	vp.size_2d_override = Vector2i(VW, VH)      # the score display and menus keep their 600x1024 layout
 	vp.size_2d_override_stretch = true
 	add_child(vp)
@@ -141,7 +145,10 @@ func load_table(index: int) -> void:
 	view.view_mode = view_mode
 	vp.add_child(view)
 	view.lite = args.has("lite")
+	view.nomodels = args.has("nomodels")
 	view.build(table, fancy)
+	if args.has("tris"):
+		_tally.call_deferred()
 	hud = Hud.new()
 	vp.add_child(hud)
 	hud.build(table)
@@ -460,3 +467,65 @@ func _shot_map() -> void:
 		for k in keys:
 			print("  %-24s %d" % [k, hist[k]])
 	get_tree().quit()
+
+
+func _tris(node: Node) -> int:
+	var n := 0
+	if node is MeshInstance3D and node.mesh and node.visible:
+		for si in range(node.mesh.get_surface_count()):
+			var arr: Array = node.mesh.surface_get_arrays(si)
+			if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_INDEX] != null and arr[Mesh.ARRAY_INDEX].size() > 0:
+				n += arr[Mesh.ARRAY_INDEX].size() / 3
+			elif arr.size() > 0 and arr[Mesh.ARRAY_VERTEX] != null:
+				n += arr[Mesh.ARRAY_VERTEX].size() / 3
+	elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
+		var one := 0
+		for si in range(node.multimesh.mesh.get_surface_count()):
+			var arr: Array = node.multimesh.mesh.surface_get_arrays(si)
+			if arr[Mesh.ARRAY_INDEX] != null and arr[Mesh.ARRAY_INDEX].size() > 0:
+				one += arr[Mesh.ARRAY_INDEX].size() / 3
+			else:
+				one += arr[Mesh.ARRAY_VERTEX].size() / 3
+		n += one * node.multimesh.instance_count
+	for c in node.get_children():
+		n += _tris(c)
+	return n
+
+
+func _tally() -> void:
+	## --tris: where the scene's triangles are (full detail, before any automatic simplification)
+	var rows := []
+	for c in view.get_children():
+		var n := _tris(c)
+		if n > 0:
+			rows.append([n, "%s (%s)" % [c.name, c.get_class()]])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	var total := 0
+	for r in rows:
+		total += r[0]
+	print("triangles: total ", total)
+	_big(view)
+	for r in rows.slice(0, 25):
+		print("  %6d  %s" % r)
+
+
+func _big(node: Node) -> void:
+	var n := 0
+	var kind := ""
+	if node is MeshInstance3D and node.mesh:
+		kind = node.mesh.get_class()
+		n = _tris(node) - _kids(node)
+	elif node is MultiMeshInstance3D and node.multimesh:
+		kind = "%s x%d" % [node.multimesh.mesh.get_class(), node.multimesh.instance_count]
+		n = _tris(node) - _kids(node)
+	if n >= 300:
+		print("  big %6d  %s  under %s" % [n, kind, node.get_parent().name])
+	for c in node.get_children():
+		_big(c)
+
+
+func _kids(node: Node) -> int:
+	var n := 0
+	for c in node.get_children():
+		n += _tris(c)
+	return n

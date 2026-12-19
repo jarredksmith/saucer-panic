@@ -47,6 +47,7 @@ var theme: Dictionary = {}
 var env: Environment
 var pf_mat: StandardMaterial3D
 var view_mode := 0
+var nomodels := false   # test switch: hide the imported 3D models to measure what they cost
 var lite := false       # test switch: no sky reflections and plain texture filtering
 var compact := false    # no score panel on screen: frame the table to use the full height
 var toy_kind := "saucer"
@@ -90,6 +91,33 @@ func build(t: Dictionary, fancy: bool) -> void:
 	_misc()
 	if lite:
 		_cheapen(self)
+	_slim(self)
+
+
+func _slim(node: Node) -> void:
+	## Keeps the triangle count down, which is what a Raspberry Pi 4 runs out of first. Any ball
+	## or cylinder left at Godot's default detail (4,000 triangles for one sphere) is brought
+	## down to what its size on screen can show.
+	if nomodels and node is Node3D and node.scene_file_path != "":
+		node.visible = false
+		return
+	var meshes: Array = []
+	if node is MeshInstance3D and node.mesh:
+		meshes.append(node.mesh)
+	elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
+		meshes.append(node.multimesh.mesh)
+	for m in meshes:
+		if m is SphereMesh and m.radial_segments > 32:
+			m.radial_segments = 20
+			m.rings = 10
+		elif m is CylinderMesh and m.radial_segments > 24:
+			m.radial_segments = 16
+			m.rings = 1
+		elif m is CapsuleMesh and m.radial_segments > 24:
+			m.radial_segments = 16
+			m.rings = 4
+	for c in node.get_children():
+		_slim(c)
 
 
 func _cheapen(node: Node) -> void:
@@ -309,7 +337,7 @@ func _walls() -> void:
 			_wall_box(blades, a, b, h - 0.1, 0.14)
 			var a2 := a - d * 0.08
 			var b2 := b + d * 0.08
-			_tube(rails, PackedVector3Array([p3(a2.x, a2.y, h - 0.05), p3(b2.x, b2.y, h - 0.05)]), 0.17, 8)
+			_tube(rails, PackedVector3Array([p3(a2.x, a2.y, h - 0.05), p3(b2.x, b2.y, h - 0.05)]), 0.17, 6)
 	_add(blades.commit(), _two_sided(_mat(Color(0.8, 0.82, 0.88), 0.9, 0.3)))
 	_add(rails.commit(), _chrome())
 	var rub := _tc("rubber", Color(0.9, 0.08, 0.07))
@@ -324,13 +352,13 @@ func _walls() -> void:
 	cm.top_radius = 1.0
 	cm.bottom_radius = 1.0
 	cm.height = 1.0
-	cm.radial_segments = 12
+	cm.radial_segments = 10
 	cm.rings = 1
 	var cap := SphereMesh.new()
 	cap.radius = 1.0
 	cap.height = 2.0
-	cap.radial_segments = 12
-	cap.rings = 6
+	cap.radial_segments = 10
+	cap.rings = 4
 	var parts := [
 		[cm, _mat(rub, 0.0, 0.5, rub * 0.25), 1.0, 0.42, 0.4],
 		[cm, _chrome(), 0.6, 1.0, 0.5],
@@ -604,7 +632,7 @@ func _ramps() -> void:
 				d = d.normalized()
 				var side := Vector3(-d.z, 0, d.x)
 				line.append(rest[i] + side * lane[0] + Vector3(0, lane[1], 0))
-			_tube(wire, line, 0.095, 6)
+			_tube(wire, line, 0.095, 4)      # a wire is two pixels wide on screen; four sides read as round
 		# hoops tying the four rails together
 		for i in range(3, rest.size() - 1, 9):
 			var d: Vector3 = rest[i + 1] - rest[i - 1]
