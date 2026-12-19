@@ -88,6 +88,19 @@ func build(t: Dictionary, fancy: bool) -> void:
 	_lamps()
 	_balls()
 	_misc()
+	if lite:
+		_cheapen(self)
+
+
+func _cheapen(node: Node) -> void:
+	## Test switch: light every material once per corner instead of once per pixel.
+	if node is MeshInstance3D and node.mesh:
+		for si in range(node.mesh.get_surface_count()):
+			var m = node.get_active_material(si)
+			if m is BaseMaterial3D and m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	for c in node.get_children():
+		_cheapen(c)
 
 
 # ------------------------------------------------------------------ helpers
