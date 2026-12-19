@@ -233,7 +233,13 @@ func _watch_speed(delta: float) -> void:
 	q_t = 0.0
 	q_n = 0
 	if args.has("fps"):
-		print("fps: %.0f  (aa=%d render=%s%s)" % [fps, aa, vp.size, " auto" if q_auto else ""])
+		print("fps: %.0f  (aa=%d render=%s%s)  game logic %.1f ms/tick, frame script %.1f ms, draw calls %d, triangles %d, objects %d" % [
+			fps, aa, vp.size, " auto" if q_auto else "",
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
 		if fps_label == null:
 			fps_label = Label.new()
 			fps_label.add_theme_font_size_override("font_size", 22)
