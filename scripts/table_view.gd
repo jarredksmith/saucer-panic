@@ -52,7 +52,7 @@ var view_mode := 0
 # them just shows its own patch of that picture, which costs a fraction of lighting them every
 # frame and looks smoother. Moving parts are still drawn live and are hidden correctly behind
 # the scenery, because the scenery's shapes are still there.
-var bake_on := false
+var bake_on := true
 var baking := false
 var static_parts: Array = []      # [node, its own material]
 var bake_mat: ShaderMaterial
@@ -122,6 +122,7 @@ func build(t: Dictionary, fancy: bool) -> void:
 	if lite:
 		_cheapen(self)
 	_slim(self)
+	_watch_setup.call_deferred()
 	bake.call_deferred()
 
 
@@ -134,43 +135,138 @@ func _collect_static(node: Node) -> void:
 		_collect_static(c)
 
 
+func _own_material(node: GeometryInstance3D, own: Material) -> Material:
+	if own:
+		return own
+	if node is MeshInstance3D and node.mesh and node.mesh.get_surface_count() > 0:
+		return node.mesh.surface_get_material(0)
+	if node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
+		return node.multimesh.mesh.surface_get_material(0)
+	return null
+
+
 func _see_through(node: GeometryInstance3D, own: Material) -> bool:
-	var m: Material = own
-	if m == null and node is MeshInstance3D and node.mesh and node.mesh.get_surface_count() > 0:
-		m = node.mesh.surface_get_material(0)
-	elif m == null and node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
-		m = node.multimesh.mesh.surface_get_material(0)
+	var m := _own_material(node, own)
 	return m is BaseMaterial3D and (m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX)
 
 
+# ---- finding more scenery by watching
+# Anything else that is solid and has not moved or changed colour since the table was built is
+# treated as scenery too. If one of those ever does change, it goes back to being drawn live for
+# good and the picture is retaken without it.
+const WATCH_SECS := 2.5
+const L_SCENERY := 2          # render layer the picture camera looks at
+var watched: Array = []       # [node, own material, state, transform, visible, colour, glow]  state: 0 watching, 1 scenery, 2 live
+var watch_t := 0.0
+var watch_i := 0
+var bake_due := -1.0
+
+
+func _watch_setup() -> void:
+	var known := {}
+	for e in static_parts:
+		known[e[0]] = true
+	var moving := {}
+	for group in [ball_nodes, shadow_nodes, flipper_nodes, bumper_caps, bumper_glows, drop_nodes, ball_glows,
+			[spinner, plunger, saucer, beam, mover_node, toy_sign]]:
+		for n in group:
+			if n:
+				moving[n] = true
+	watched = []
+	_watch_collect(self, known, moving)
+	watch_t = 0.0
+
+
+func _watch_collect(node: Node, known: Dictionary, moving: Dictionary) -> void:
+	if moving.has(node) or node == bake_vp:
+		return
+	if node is MeshInstance3D and not known.has(node) and node.skin == null and node.is_visible_in_tree():
+		var m := _own_material(node, node.material_override)
+		if m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.blend_mode == BaseMaterial3D.BLEND_MODE_MIX:
+			var all_plain := true
+			for si in range(node.mesh.get_surface_count() if node.mesh else 0):
+				var sm = node.get_active_material(si)
+				if not (sm is BaseMaterial3D) or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					all_plain = false
+			if all_plain:
+				watched.append([node, node.material_override, 0, node.global_transform, true, m.albedo_color, m.emission * m.emission_energy_multiplier, m])
+	for c in node.get_children():
+		_watch_collect(c, known, moving)
+
+
+func _changed(e: Array) -> bool:
+	var node: MeshInstance3D = e[0]
+	if node.global_transform != e[3] or not node.is_visible_in_tree():
+		return true
+	var m: BaseMaterial3D = e[7]
+	return m.albedo_color != e[5] or m.emission * m.emission_energy_multiplier != e[6]
+
+
+func _watch(delta: float) -> void:
+	if not bake_on or watched.is_empty():
+		return
+	watch_t += delta
+	var promote := watch_t >= WATCH_SECS and watch_t - delta < WATCH_SECS
+	var n := watched.size()
+	var count := n if promote else mini(16, n)
+	for k in range(count):
+		watch_i = (watch_i + 1) % n
+		var e: Array = watched[watch_i]
+		if e[2] == 2 or not is_instance_valid(e[0]):
+			continue
+		if _changed(e):
+			if e[2] == 1:
+				e[0].material_override = e[1]
+				e[0].layers = 1
+				bake_due = 0.25 if bake_due < 0.0 else bake_due
+			e[2] = 2
+	if promote:
+		var any := false
+		for e in watched:
+			if e[2] == 0 and is_instance_valid(e[0]):
+				e[2] = 1
+				any = true
+		if any:
+			bake_due = 0.0
+		var counts := [0, 0, 0]
+		for e in watched:
+			counts[e[2]] += 1
+		print("scenery: %d fixed parts, %d more found by watching, %d left live" % [static_parts.size(), counts[1], counts[2]])
+	if bake_due >= 0.0:
+		bake_due -= delta
+		# never retake the picture while the lights are out: it needs them at their normal level
+		if bake_due < 0.0 and (dark > 0.05 or flicker > 0.05 or baking):
+			bake_due = 0.1
+		elif bake_due < 0.0:
+			bake()
+
+
 func bake() -> void:
-	## Takes the picture of the scenery. Called after building, and again whenever the camera
-	## or the picture size changes.
+	## Takes the picture of the scenery. Called after building, and again whenever the camera,
+	## the picture size or the list of scenery changes. Nothing is hidden while it happens: the
+	## picture camera only looks at the scenery layer.
 	if not bake_on or not is_inside_tree():
 		return
 	bake_serial += 1
 	var mine := bake_serial
 	baking = true
-	var roots := {}
+	var scenery: Array = []
 	for e in static_parts:
+		scenery.append(e)
+	for e in watched:
+		if e[2] == 1 and is_instance_valid(e[0]):
+			scenery.append(e)
+	for e in scenery:
 		e[0].material_override = e[1]
 		e[0].visible = true
-		var top: Node = e[0]
-		while top.get_parent() != self:
-			top = top.get_parent()
-		roots[top] = true
-	# everything that moves stays out of the picture
-	var hidden: Array = []
-	for c in get_children():
-		if c is Node3D and c.visible and not roots.has(c) and not (c is Camera3D or c is Light3D):
-			hidden.append(c)
-			c.visible = false
+		e[0].layers = 1 | L_SCENERY
 	var live := get_viewport()
 	if bake_vp == null:
 		bake_vp = SubViewport.new()
 		bake_vp.world_3d = live.find_world_3d()
 		bake_vp.msaa_3d = Viewport.MSAA_4X
 		bake_cam = Camera3D.new()
+		bake_cam.cull_mask = L_SCENERY
 		bake_vp.add_child(bake_cam)
 		add_child(bake_vp)
 	bake_vp.size = live.size
@@ -185,25 +281,23 @@ func bake() -> void:
 	bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	if not is_inside_tree():
+	if not is_inside_tree() or mine != bake_serial:
 		return
-	if mine == bake_serial:
-		var tex := ImageTexture.create_from_image(bake_vp.get_texture().get_image())
-		if bake_mat == null:
-			bake_mat = ShaderMaterial.new()
-			var sh := Shader.new()
-			sh.code = BAKE_SHADER
-			bake_mat.shader = sh
-		bake_mat.set_shader_parameter("bake", tex)
-		for e in static_parts:
-			if _see_through(e[0], e[1]):
-				e[0].visible = false          # its colour is already in the picture behind it
-			else:
-				e[0].material_override = bake_mat
-		baking = false
-	for c in hidden:
-		if is_instance_valid(c):
-			c.visible = true
+	var tex := ImageTexture.create_from_image(bake_vp.get_texture().get_image())
+	if bake_mat == null:
+		bake_mat = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = BAKE_SHADER
+		bake_mat.shader = sh
+	bake_mat.set_shader_parameter("bake", tex)
+	for e in scenery:
+		if not is_instance_valid(e[0]) or (e.size() > 2 and e[2] != 1):
+			continue
+		if _see_through(e[0], e[1]):
+			e[0].visible = false          # its colour is already in the picture behind it
+		else:
+			e[0].material_override = bake_mat
+	baking = false
 
 
 func _slim(node: Node) -> void:
@@ -1097,6 +1191,7 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 	var fl := (0.35 * flicker * (1.0 if fmod(clock * 23.0, 1.0) > 0.5 else 0.3))
 	var lum := clampf(1.0 - 0.86 * dark - fl, 0.08, 1.0) * weather_lum
 	gi_flash = maxf(0.0, gi_flash - delta)
+	_watch(delta)
 	var pf_col := Color(lum, lum, lum * (1.0 - 0.1 * dark)) * weather_tint
 	if baking:
 		# the picture of the scenery is taken with the lights at their normal level

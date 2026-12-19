@@ -52,6 +52,11 @@ pi/run.sh --auto               # let the game choose again, starting from the be
 
 Add `--fps` to show the frame rate in the corner of the screen and in the terminal.
 
+The parts of a table that never move (playfield, walls, rails, posts, cabinet, ramps, and
+anything else the game sees standing still) are drawn once into a picture, fully lit and
+smoothed, and reused every frame. That is what lets a Raspberry Pi 4 keep up. `--nobake` turns
+it off. `--bench` and `--parts` time the drawing and print a table.
+
 ## Put it on the Raspberry Pi
 
 Use the 64-bit Raspberry Pi OS with desktop.

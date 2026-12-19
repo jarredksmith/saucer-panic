@@ -146,7 +146,7 @@ func load_table(index: int) -> void:
 	vp.add_child(view)
 	view.lite = args.has("lite")
 	view.nomodels = args.has("nomodels")
-	view.bake_on = args.has("bake")
+	view.bake_on = not args.has("nobake")
 	view.build(table, fancy)
 	if args.has("tris"):
 		_tally.call_deferred()
