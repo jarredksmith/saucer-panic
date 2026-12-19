@@ -140,6 +140,7 @@ func load_table(index: int) -> void:
 	view = TableView.new()
 	view.view_mode = view_mode
 	vp.add_child(view)
+	view.lite = args.has("lite")
 	view.build(table, fancy)
 	hud = Hud.new()
 	vp.add_child(hud)

@@ -47,6 +47,7 @@ var theme: Dictionary = {}
 var env: Environment
 var pf_mat: StandardMaterial3D
 var view_mode := 0
+var lite := false       # test switch: no sky reflections and plain texture filtering
 var compact := false    # no score panel on screen: frame the table to use the full height
 var toy_kind := "saucer"
 var toy_sign: MeshInstance3D
@@ -208,6 +209,9 @@ func _environment(fancy: bool) -> void:
 	env.ambient_light_color = Color(0.75, 0.78, 0.95)
 	env.ambient_light_energy = 0.75
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	if lite:
+		env.sky = null
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	if fancy:
 		env.glow_enabled = true
@@ -262,7 +266,7 @@ func _playfield() -> void:
 	pm.size = Vector2(20, 40)
 	pf_mat = _unshaded(Color(1, 1, 1), _tex("playfield", "res://assets/art/playfield.jpg"))
 	# seen at a slant, so it needs mipmaps and anisotropic filtering to stay sharp without shimmering
-	pf_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	pf_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if lite else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_add(pm, pf_mat, Vector3(0, 0, 20))
 
 
