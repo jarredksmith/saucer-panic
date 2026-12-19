@@ -325,6 +325,9 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
+	if args.has("bench"):
+		_bench(_delta)
+		return
 	_watch_speed(_delta)
 	if not switching and is_instance_valid(game) and is_instance_valid(hud):
 		backbox.update(_delta, table_index, game, hud)
@@ -529,3 +532,95 @@ func _kids(node: Node) -> int:
 	for c in node.get_children():
 		n += _tris(c)
 	return n
+
+
+# ------------------------------------------------------------------ --bench
+## Runs the same scene several ways for a few seconds each and prints one table, to show
+## which part of drawing a frame the time goes to. Quits when done.
+const BENCH := [
+	["as normal", {}],
+	["frame sync off", {"vsync": false}],
+	["half-size 3D picture", {"vsync": false, "scale": 0.5}],
+	["score display hidden", {"vsync": false, "hud": false}],
+	["see-through 3D parts hidden", {"vsync": false, "alpha": false}],
+	["playfield only", {"vsync": false, "only_pf": true}],
+	["all 3D hidden", {"vsync": false, "view": false}],
+	["everything hidden", {"vsync": false, "view": false, "hud": false}],
+]
+var bench_i := -1
+var bench_t := 0.0
+var bench_n := 0
+var bench_worst := 0.0
+var bench_rows: Array = []
+var bench_hidden: Array = []
+
+
+func _bench_alpha(node: Node, out: Array) -> void:
+	if node is GeometryInstance3D and node.visible:
+		var m: Material = null
+		if node is MeshInstance3D and node.mesh and node.mesh.get_surface_count() > 0:
+			m = node.get_active_material(0)
+		elif node is MultiMeshInstance3D:
+			m = node.material_override
+		if m is BaseMaterial3D and (m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX):
+			out.append(node)
+	for c in node.get_children():
+		_bench_alpha(c, out)
+
+
+func _bench_apply(opt: Dictionary) -> void:
+	for n in bench_hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	bench_hidden = []
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if opt.get("vsync", true) else DisplayServer.VSYNC_DISABLED)
+	sharp = float(opt.get("scale", 1.0))
+	_layout()
+	hud.visible = opt.get("hud", true)
+	view.visible = opt.get("view", true)
+	if not opt.get("alpha", true):
+		_bench_alpha(view, bench_hidden)
+	if opt.get("only_pf", false):
+		for c in view.get_children():
+			if c is Node3D and c.visible and not (c is Camera3D or c is Light3D) and not (c is MeshInstance3D and c.get_active_material(0) == view.pf_mat):
+				bench_hidden.append(c)
+	for n in bench_hidden:
+		n.visible = false
+
+
+func _bench(delta: float) -> void:
+	if switching or not is_instance_valid(view):
+		return
+	bench_t += delta
+	if bench_i < 0:
+		if bench_t < 6.0:
+			return
+		aa = 0
+		_set_aa()
+		print("bench: screen %s, refresh rate reported %s Hz, window %s" % [
+			DisplayServer.screen_get_size(), DisplayServer.screen_get_refresh_rate(), get_viewport_rect().size])
+		bench_i = 0
+		bench_t = 0.0
+		_bench_apply(BENCH[0][1])
+		return
+	if bench_t < 1.5:          # let the change settle
+		bench_n = 0
+		bench_worst = 0.0
+		return
+	bench_n += 1
+	bench_worst = maxf(bench_worst, delta)
+	if bench_t < 6.5:
+		return
+	var fps := bench_n / (bench_t - 1.5)
+	bench_rows.append("  %-30s %5.1f fps   %5.1f ms a frame   (worst %5.1f ms, %d triangles, %d draw calls)" % [
+		BENCH[bench_i][0], fps, 1000.0 / fps, bench_worst * 1000.0,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
+	print(bench_rows[-1])
+	bench_i += 1
+	bench_t = 0.0
+	if bench_i >= BENCH.size():
+		print("bench: done")
+		get_tree().quit()
+		return
+	_bench_apply(BENCH[bench_i][1])
