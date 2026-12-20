@@ -15,6 +15,7 @@ TABLES = [
     (A("tables", "backrooms", "table.json"), A("tables", "backrooms", "backglass.jpg"), 330, (235, 215, 90)),
     (A("tables", "oklahoma", "table.json"), A("tables", "oklahoma", "backglass.jpg"), 300, (255, 120, 60)),
     (A("tables", "lastresort", "table.json"), A("tables", "lastresort", "backglass.jpg"), 400, (240, 190, 80)),
+    (A("tables", "deadair", "table.json"), A("tables", "deadair", "backglass.jpg"), 360, (255, 110, 180)),
 ]
 
 

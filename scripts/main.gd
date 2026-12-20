@@ -16,7 +16,8 @@ const VW := 600
 const VH := 1024
 const SETTINGS := "user://settings.cfg"
 const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json",
-		"res://assets/tables/oklahoma/table.json", "res://assets/tables/lastresort/table.json"]
+		"res://assets/tables/oklahoma/table.json", "res://assets/tables/lastresort/table.json",
+		"res://assets/tables/deadair/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D

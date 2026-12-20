@@ -86,6 +86,7 @@ var ball_glows: Array[MeshInstance3D] = []
 var glow_col := Color(1.0, 0.5, 0.1)
 var ok_toys: OkToys           # the Oklahoma table's animated models
 var lr_toys: LrToys           # The Last Resort's animated models
+var da_toys: DaToys           # Dead Air's animated models
 var weather_tint := Color(1, 1, 1)
 var weather_lum := 1.0
 
@@ -876,6 +877,11 @@ func _saucer() -> void:
 		lr_toys = LrToys.new()
 		add_child(lr_toys)
 		lr_toys.setup(self, table)
+	elif toy_kind == "deadair":
+		saucer_home = p3(sc[0], sc[1], 0.0)
+		da_toys = DaToys.new()
+		add_child(da_toys)
+		da_toys.setup(self, table)
 	elif toy_kind == "exit":
 		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
 		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
@@ -1010,7 +1016,7 @@ func _balls() -> void:
 	pm.size = Vector2(1.7, 1.7)
 	var shm := _unshaded(Color(0, 0, 0), load("res://assets/art/shadow.png"))
 	shm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in range(5):
+	for i in range(6):
 		var b := _add(sm, bm)
 		b.visible = false
 		ball_nodes.append(b)
@@ -1157,6 +1163,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		ok_toys.update(delta)
 	elif toy_kind == "lastresort":
 		lr_toys.update(delta)
+	elif toy_kind == "deadair":
+		da_toys.update(delta)
 	elif toy_kind == "exit":
 		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
 		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05

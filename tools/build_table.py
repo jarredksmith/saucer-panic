@@ -574,6 +574,137 @@ def lastresort():
     return t, out
 
 
+def deadair():
+    """DEAD AIR. A haunted 1957 broadcast station on the Last Resort skeleton: the red REC ramp on
+    the left, the green PLAY ramp off the upper flipper, and three bays under the roof (the tape
+    vault behind the Ghost Callers, the haunted television, and the studio microphone)."""
+    t = Table("deadair")
+    t.shell()
+    t.guides()
+    t.seg((C, 3.2), (C, 5.5), h=0.7)
+    t.post((C, 3.2), 0.2)
+    t.post((C, 5.5), 0.2)
+    for i, lx in enumerate((-2.7, 1.3)):
+        t.lane_x.append(lx)
+        t.sensor("lane%d" % i, (lx, 3.9), 1.2)
+        t.insert("lane%d" % i, (lx, 6.1), 0.48, (1.0, 0.25, 0.2), ("ON", "AIR")[i])
+    t.pop_bumpers([(-4.6, 8.8), (-1.9, 8.1), (-3.3, 11.2)])            # the transmitter's beacons
+    # Phone lines: three standups on a sloping wall, upper right, in the upper flipper's line of fire
+    sa, sb = (2.9, 11.0), (5.6, 9.4)
+    for i, key in enumerate("abc"):
+        p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
+        t.insert("line%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.5, (p[0][1] + p[1][1]) / 2 - 0.9), 0.38, (1.0, 0.9, 0.3), str(i + 1))
+    t.post(sa, 0.2)
+    t.post(sb, 0.2)
+    roof = lambda x: 13.9 + (x + 6.5) * 0.18
+    t.seg((-8.3, 13.6), (-6.5, 13.9))
+    t.seg((-6.5, 13.9), (2.9, roof(2.9)))
+    t.seg((-6.5, 13.9), (-6.5, 15.6))
+    t.post((2.9, roof(2.9) + 0.24), 0.2)
+    t.ramp_lane(lambda x: x, "l")                             # the REC ramp
+    x_vault, x_tv, x_mic = -3.1, C, 1.7
+    for x in (-1.9, 0.5):
+        t.seg((x, roof(x)), (x, 17.3))
+        t.post((x, 17.3), 0.18)
+    t.seg((2.9, roof(2.9)), (2.9, 17.3))
+    t.post((2.9, 17.3), 0.2)
+    for i in range(3):                                       # the Ghost Callers in front of the tape vault
+        t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
+    t.sensor("vault", (x_vault, 15.9), 0.55)
+    t.sensor("tv", (x_tv, 15.9), 0.6)
+    t.seg((0.5, 17.3), (2.9, 17.3), k="stand_mic", h=0.9, e=0.75)       # the studio microphone: a bash target
+    t.holes += [((x_vault, 15.9), (255, 90, 160)), ((x_tv, 15.9), (120, 230, 255))]
+    t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (40, 8, 30, 215)))
+    t.dark.append(([(-1.9, roof(-1.9)), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (8, 20, 44, 215)))
+    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (50, 30, 60, 235)))
+    t.dark.append(([(-4.3, roof(-4.3)), (-6.5, 13.9), (-6.5, 18.6), (-4.3, 18.4)], (90, 8, 20, 160)))
+    # Captive ball: a dead-end lane on the far left. Hitting it lights the kickback.
+    t.seg((-8.3, 15.9), (-6.5, 15.9), k="stand_cap", h=0.9, e=0.7)
+    t.dark.append(([(-8.3, 13.6), (-6.5, 13.9), (-6.5, 15.9), (-8.3, 15.9)], (30, 14, 44, 220)))
+    t.insert("cap", (-7.4, 19.0), 0.5, (1.0, 0.9, 0.3), "KICK")
+    # Upper flipper at the foot of the alley. It shoots the phone lines and the PLAY ramp.
+    t.more_flippers.append({"side": "r", "pivot": [6.5, 17.7], "len": 2.5, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
+    t.post((6.5, 17.7), 0.2)
+    side = [(1.1, 12.2, 0.0), (0.2, 10.6, 1.4), (0.2, 8.4, 2.6), (2.4, 6.7, 3.0), (5.8, 7.2, 3.0), (7.9, 10.5, 3.0),
+            (7.9, 15.0, 2.9), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
+    t.ramps.append({"id": "r", "zone": [-0.1, 11.2, 2.3, 13.0], "dir": [-0.55, -0.83], "path": [list(q) for q in side]})
+    t.insert("ramp_r", (1.1, 13.7), 0.5, (0.25, 1.0, 0.35), "PLAY")
+    t.insert("vault", (x_vault, 19.1), 0.7, (1.0, 0.4, 0.7), shape="arrow")
+    t.insert("tv", (x_tv, 19.1), 0.8, (0.45, 0.9, 1.0), shape="arrow")
+    t.insert("mic", (x_mic, 19.1), 0.7, (1.0, 0.9, 0.3), shape="arrow")
+    t.insert("alley", (4.3, 20.6), 0.6, (0.25, 1.0, 0.35), shape="arrow")
+    for i in range(2):                                       # balls locked in the tape vault
+        t.insert("lock%d" % i, (x_vault - 0.5 + i, 20.4), 0.32, (1.0, 0.4, 0.7))
+    for i in range(3):                                       # stored recordings down the left
+        t.insert("tape%d" % i, (-5.4, 21.7 + i * 1.0), 0.42, (1.0, 0.3, 0.25), "T%d" % (i + 1))
+    for i in range(2):                                       # rewinds in hand down the right
+        t.insert("rw%d" % i, (mx(-7.45), 22.0 + i * 1.1), 0.44, (0.45, 0.9, 1.0), "RW")
+    for i in range(3):                                       # the tower's charge, beside the left orbit
+        t.insert("tower%d" % i, (-9.15, 21.2 + i * 0.9), 0.34, (1.0, 0.9, 0.3))
+    # the channel selector: seven channels round a big tuning knob
+    cc, cr = (C, 23.7), 1.55
+
+    def knob(d, ov):
+        cx, cy = px(cc)
+        r = cr * PPU
+        d.ellipse([cx - r * 2.05, cy - r * 2.05, cx + r * 2.05, cy + r * 2.05], fill=(20, 8, 34, 190),
+                  outline=(245, 225, 170, 255), width=5)
+        for i in range(28):
+            a = math.radians(i * 360 / 28.0)
+            d.line([(cx + math.cos(a) * r * 1.02, cy + math.sin(a) * r * 1.02),
+                    (cx + math.cos(a) * r * 1.16, cy + math.sin(a) * r * 1.16)], fill=(245, 225, 170, 255), width=3)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(60, 30, 80, 255), outline=(245, 225, 170, 255), width=5)
+        d.ellipse([cx - r * 0.78, cy - r * 0.78, cx + r * 0.78, cy + r * 0.78], fill=(244, 232, 200, 255))
+        d.rounded_rectangle([cx - r * 0.14, cy - r * 0.86, cx + r * 0.14, cy + r * 0.86], radius=8, fill=(190, 40, 60, 255),
+                            outline=(40, 16, 30, 255), width=3)
+        d.text((cx, cy + r * 1.52), "CHANNEL", font=font("Bungee", 17), fill=(245, 225, 170, 255), anchor="mm")
+
+    t.decals.append(knob)
+    chans = ["02", "03", "05", "07", "09", "11", "13"]
+    for i, ch in enumerate(chans):
+        a = math.radians(-90 + (i - 3) * 40)
+        t.insert("ch%d" % i, (cc[0] + math.cos(a) * 3.05, cc[1] + math.sin(a) * 2.5 + 0.35), 0.46,
+                 (1.0, 0.25, 0.2) if i == 6 else (0.45, 0.9, 1.0), ch)
+    t.lower_playfield("GHOST", letter_col=(0.5, 0.95, 1.0), extra_pos=(C, 32.0))
+    t.captions = [
+        ("REC", (-5.4, 19.2), 19, (255, 110, 100)), ("KICKBACK", (-7.4, 17.0), 13, (255, 235, 150)),
+        ("TAPE VAULT", (x_vault, 18.05), 15, (255, 170, 215)), ("ON THE AIR", (x_tv, 18.05), 15, (170, 235, 255)),
+        ("CALL IN", (x_mic, 18.05), 16, (255, 235, 150)), ("TRANSMITTER", (-5.9, 12.6), 15, (255, 190, 190)),
+        ("PHONE LINES", (5.0, 11.4), 14, (255, 235, 150)), ("ALLEY", (4.6, 15.4), 15, (170, 255, 190)),
+    ]
+    base = "res://assets/tables/deadair/"
+    t.extra = {
+        "title": ["DEAD", "AIR"], "name": "DEAD AIR",
+        "scoop": [x_tv, 15.9], "scoop_eject": [x_tv, 17.9],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "deadair",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.93, 0.72], "title_outline": [0.75, 0.25, 0.05],
+            "rubber": [0.85, 0.1, 0.45], "trim": [0.85, 0.85, 0.92], "apron_color": [0.07, 0.03, 0.1],
+            "bumper_glow": [1.0, 0.25, 0.2], "beam": [0.45, 0.9, 1.0],
+        },
+        "text": {"intro": ["DEAD AIR", "YOU'RE ON THE AIR"], "letters_done": ["GHOST SPELLED", "EXTRA BALL"],
+                 "letters_again": "GHOST SPELLED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
+        "features": {"rules": "deadair"},
+        "da": {"vault": [x_vault, 15.9], "tv": [x_tv, 15.9], "mic": [x_mic, 16.4], "captive": [-7.4, 16.6],
+               "tower": [-7.4, 14.2], "eddie": [4.6, 4.6], "knob": [cc[0], cc[1], cr],
+               "rec": [-5.4, 16.2], "play": [0.6, 10.2]},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_rewind", "multiball": "v_interrupt",
+                  "rolling": "v_rolling", "play": "v_play", "double": "v_double", "rewind": "v_rewind",
+                  "lost": "v_lost", "waiting": "v_waiting", "caller": "v_caller", "ratings": "v_ratings",
+                  "beyond": "v_beyond", "overload": "v_overload", "orchestra": "v_orchestra", "thirteen": "v_thirteen"},
+    }
+    d = A("tables", "deadair")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (44, 8, 52, 230), "chevron": (255, 120, 190, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -893,7 +1024,7 @@ def synth_sfx():
     save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)
