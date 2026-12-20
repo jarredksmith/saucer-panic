@@ -104,7 +104,7 @@ class Table:
         for i, b in enumerate(pts):
             self.circles.append({"c": list(b), "r": 1.1, "k": "bumper%d" % i, "e": 0.9})
 
-    def ramp_lane(self, m, s):
+    def ramp_lane(self, m, s, path=None, col=(1.0, 0.25, 0.2)):
         """Entry lane of a ramp plus its wireform path back to the inlane."""
         self.seg((m(-6.5), 15.6), (m(-6.5), 18.6))
         self.seg((m(-4.3), 14.9), (m(-4.3), 18.4))
@@ -113,8 +113,9 @@ class Table:
         pts = [(-5.4, 17.8, 0.0), (-5.4, 15.4, 1.5), (-5.9, 12.8, 2.6), (-7.4, 11.1, 3.0), (-9.0, 11.9, 3.0),
                (-9.3, 15.0, 2.9), (-9.3, 22.0, 2.4), (-8.9, 26.0, 1.6), (-7.75, 28.2, 0.6), (-7.75, 29.3, 0.0)]
         x0, x1 = sorted((m(-6.5), m(-4.3)))
-        self.ramps.append({"id": s, "zone": [x0, 15.6, x1, 18.0], "path": [[m(x), y, h] for x, y, h in pts]})
-        self.insert("ramp_" + s, (m(-5.4), 20.4), 0.75, (1.0, 0.25, 0.2), shape="arrow")
+        self.ramps.append({"id": s, "zone": [x0, 15.6, x1, 18.0],
+                           "path": [list(q) for q in path] if path else [[m(x), y, h] for x, y, h in pts]})
+        self.insert("ramp_" + s, (m(-5.4), 20.4), 0.75, col, shape="arrow")
 
     def lower_side(self, m, s):
         """Orbit lamp, exit deflector, slingshot and the in/out lanes for one side."""
@@ -575,9 +576,10 @@ def lastresort():
 
 
 def deadair():
-    """DEAD AIR. A haunted 1957 broadcast station on the Last Resort skeleton: the red REC ramp on
-    the left, the green PLAY ramp off the upper flipper, and three bays under the roof (the tape
-    vault behind the Ghost Callers, the haunted television, and the studio microphone)."""
+    """DEAD AIR. A haunted 1957 broadcast station with a layout of its own: a horseshoe loop in the
+    centre (the REC shot) with the haunted television inside it, one long PLAY ramp that crosses the
+    table from the right to the left flipper, an angled bank of Ghost Callers on the left beside the
+    gap that feeds the bumpers, and the microphone in a pocket on the right. No upper flipper."""
     t = Table("deadair")
     t.shell()
     t.guides()
@@ -588,56 +590,56 @@ def deadair():
         t.lane_x.append(lx)
         t.sensor("lane%d" % i, (lx, 3.9), 1.2)
         t.insert("lane%d" % i, (lx, 6.1), 0.48, (1.0, 0.25, 0.2), ("ON", "AIR")[i])
-    t.pop_bumpers([(-4.6, 8.8), (-1.9, 8.1), (-3.3, 11.2)])            # the transmitter's beacons
-    # Phone lines: three standups on a sloping wall, upper right, in the upper flipper's line of fire
-    sa, sb = (2.9, 11.0), (5.6, 9.4)
-    for i, key in enumerate("abc"):
-        p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
-        t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
-        t.insert("line%d" % i, ((p[0][0] + p[1][0]) / 2 - 0.5, (p[0][1] + p[1][1]) / 2 - 0.9), 0.38, (1.0, 0.9, 0.3), str(i + 1))
-    t.post(sa, 0.2)
-    t.post(sb, 0.2)
-    roof = lambda x: 13.9 + (x + 6.5) * 0.18
-    t.seg((-8.3, 13.6), (-6.5, 13.9))
-    t.seg((-6.5, 13.9), (2.9, roof(2.9)))
-    t.seg((-6.5, 13.9), (-6.5, 15.6))
-    t.post((2.9, roof(2.9) + 0.24), 0.2)
-    t.ramp_lane(lambda x: x, "l")                             # the REC ramp
-    x_vault, x_tv, x_mic = -3.1, C, 1.7
-    for x in (-1.9, 0.5):
-        t.seg((x, roof(x)), (x, 17.3))
-        t.post((x, 17.3), 0.18)
-    t.seg((2.9, roof(2.9)), (2.9, 17.3))
-    t.post((2.9, 17.3), 0.2)
-    for i in range(3):                                       # the Ghost Callers in front of the tape vault
-        t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
-    t.sensor("vault", (x_vault, 15.9), 0.55)
-    t.sensor("tv", (x_tv, 15.9), 0.6)
-    t.seg((0.5, 17.3), (2.9, 17.3), k="stand_mic", h=0.9, e=0.75)       # the studio microphone: a bash target
-    t.holes += [((x_vault, 15.9), (255, 90, 160)), ((x_tv, 15.9), (120, 230, 255))]
-    t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (40, 8, 30, 215)))
-    t.dark.append(([(-1.9, roof(-1.9)), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (8, 20, 44, 215)))
-    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (50, 30, 60, 235)))
-    t.dark.append(([(-4.3, roof(-4.3)), (-6.5, 13.9), (-6.5, 18.6), (-4.3, 18.4)], (90, 8, 20, 160)))
-    # Captive ball: a dead-end lane on the far left. Hitting it lights the kickback.
-    t.seg((-8.3, 15.9), (-6.5, 15.9), k="stand_cap", h=0.9, e=0.7)
-    t.dark.append(([(-8.3, 13.6), (-6.5, 13.9), (-6.5, 15.9), (-8.3, 15.9)], (30, 14, 44, 220)))
-    t.insert("cap", (-7.4, 19.0), 0.5, (1.0, 0.9, 0.3), "KICK")
-    # Upper flipper at the foot of the alley. It shoots the phone lines and the PLAY ramp.
-    t.more_flippers.append({"side": "r", "pivot": [6.5, 17.7], "len": 2.5, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
-    t.post((6.5, 17.7), 0.2)
-    side = [(1.1, 12.2, 0.0), (0.2, 10.6, 1.4), (0.2, 8.4, 2.6), (2.4, 6.7, 3.0), (5.8, 7.2, 3.0), (7.9, 10.5, 3.0),
-            (7.9, 15.0, 2.9), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
-    t.ramps.append({"id": "r", "zone": [-0.1, 11.2, 2.3, 13.0], "dir": [-0.55, -0.83], "path": [list(q) for q in side]})
-    t.insert("ramp_r", (1.1, 13.7), 0.5, (0.25, 1.0, 0.35), "PLAY")
-    t.insert("vault", (x_vault, 19.1), 0.7, (1.0, 0.4, 0.7), shape="arrow")
-    t.insert("tv", (x_tv, 19.1), 0.8, (0.45, 0.9, 1.0), shape="arrow")
-    t.insert("mic", (x_mic, 19.1), 0.7, (1.0, 0.9, 0.3), shape="arrow")
-    t.insert("alley", (4.3, 20.6), 0.6, (0.25, 1.0, 0.35), shape="arrow")
+    t.pop_bumpers([(-3.2, 7.6), (1.8, 7.6), (5.0, 11.0)])              # the transmitter's beacons
+    # The horseshoe: up one leg, round the top, down the other. The island in the middle holds the TV.
+    hc, ro, ri = (C, 13.5), 3.6, 1.4
+    arc = lambda r, n: [(hc[0] + r * math.cos(math.radians(a)), hc[1] - r * math.sin(math.radians(a)))
+                        for a in np.linspace(180, 0, n)]
+    t.poly([(C - ro, 18.4)] + arc(ro, 19) + [(C + ro, 18.4)])
+    t.post((C - ro, 18.4), 0.2)
+    t.post((C + ro, 18.4), 0.2)
+    x_tv = C
+    t.poly([(C - ri, 17.3)] + arc(ri, 11) + [(C + ri, 17.3)])           # the island
+    t.poly([(C - ri, 17.3), (C - 0.9, 17.3), (C - 0.9, 15.7), (C + 0.9, 15.7), (C + 0.9, 17.3), (C + ri, 17.3)])
+    for x in (C - ri, C - 0.9, C + 0.9, C + ri):
+        t.post((x, 17.3), 0.15)
+    t.sensor("tv", (x_tv, 16.4), 0.55)
+    t.sensor("loop", (C, hc[1] - 2.5), 0.9)
+    t.holes += [((x_tv, 16.4), (120, 230, 255))]
+    lane = [(C - ro, 18.4)] + arc(ro, 19) + [(C + ro, 18.4), (C + ri, 17.3)] + arc(ri, 11)[::-1] + [(C - ri, 17.3)]
+    t.dark.append((lane, (60, 8, 16, 150)))
+    t.dark.append(([(C - ri, 17.3)] + arc(ri, 11) + [(C + ri, 17.3)], (8, 20, 44, 225)))
+    # The PLAY ramp: in on the right, over the top of everything and back to the LEFT flipper.
+    play = [(4.0, 17.8, 0.0), (4.0, 15.4, 1.5), (3.7, 12.6, 2.6), (2.0, 9.6, 3.2), (-2.0, 8.2, 3.4), (-6.0, 9.2, 3.2),
+            (-8.7, 12.0, 3.0), (-9.3, 15.0, 2.9), (-9.3, 22.0, 2.4), (-8.9, 26.0, 1.6), (-7.75, 28.2, 0.6), (-7.75, 29.3, 0.0)]
+    t.seg((7.0, 13.6), (5.1, 13.9))
+    t.seg((5.1, 13.9), (5.1, 15.6))
+    t.seg((5.1, 15.6), (5.1, 18.6))
+    t.post((5.1, 18.6), 0.2)
+    x0, x1 = C + ro, 5.1
+    t.ramps.append({"id": "r", "zone": [x0, 15.6, x1, 18.0], "path": [list(q) for q in play]})
+    t.insert("ramp_r", (4.0, 20.4), 0.75, (0.25, 1.0, 0.35), shape="arrow")
+    # The microphone: a bash target in the pocket on the far right.
+    t.seg((5.1, 15.9), (7.0, 15.9), k="stand_mic", h=0.9, e=0.75)
+    t.dark.append(([(7.0, 13.6), (5.1, 13.9), (5.1, 15.9), (7.0, 15.9)], (50, 30, 60, 235)))
+    t.dark.append(([(C + ro, 14.0), (5.1, 13.9), (5.1, 18.6), (C + ro, 18.4)], (10, 60, 20, 150)))
+    # Ghost Callers: an angled bank of three drop targets on the left. Its slope sheds balls from the
+    # bumpers out through the gap beside it, and the same gap is the shot up to the transmitter.
+    da_, db_ = (-8.3, 15.3), (-6.05, 16.65)
+    for i in range(3):
+        p = [(da_[0] + (db_[0] - da_[0]) * f, da_[1] + (db_[1] - da_[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(p[0], p[1], k="drop%d" % i, h=1.1, e=0.35)
+    t.post(db_, 0.2)
+    t.insert("ramp_l", (C - 2.5, 19.6), 0.7, (1.0, 0.25, 0.2), shape="arrow")
+    t.insert("loop_r", (C + 2.5, 19.6), 0.7, (1.0, 0.25, 0.2), shape="arrow")
+    t.insert("tv", (x_tv, 18.9), 0.62, (0.45, 0.9, 1.0), shape="arrow")
+    t.insert("gap", (-5.2, 19.2), 0.6, (1.0, 0.9, 0.3), shape="arrow")
+    t.insert("mic", (6.05, 18.2), 0.6, (1.0, 0.9, 0.3), shape="arrow")
+    t.insert("cap", (-7.3, 18.5), 0.5, (1.0, 0.9, 0.3), "KICK")
     for i in range(2):                                       # balls locked in the tape vault
-        t.insert("lock%d" % i, (x_vault - 0.5 + i, 20.4), 0.32, (1.0, 0.4, 0.7))
+        t.insert("lock%d" % i, (x_tv - 0.5 + i, 20.3), 0.32, (1.0, 0.4, 0.7))
     for i in range(3):                                       # stored recordings down the left
-        t.insert("tape%d" % i, (-5.4, 21.7 + i * 1.0), 0.42, (1.0, 0.3, 0.25), "T%d" % (i + 1))
+        t.insert("tape%d" % i, (-5.6, 21.9 + i * 1.0), 0.42, (1.0, 0.3, 0.25), "T%d" % (i + 1))
     for i in range(2):                                       # rewinds in hand down the right
         t.insert("rw%d" % i, (mx(-7.45), 22.0 + i * 1.1), 0.44, (0.45, 0.9, 1.0), "RW")
     for i in range(3):                                       # the tower's charge, beside the left orbit
@@ -668,15 +670,14 @@ def deadair():
                  (1.0, 0.25, 0.2) if i == 6 else (0.45, 0.9, 1.0), ch)
     t.lower_playfield("GHOST", letter_col=(0.5, 0.95, 1.0), extra_pos=(C, 32.0))
     t.captions = [
-        ("REC", (-5.4, 19.2), 19, (255, 110, 100)), ("KICKBACK", (-7.4, 17.0), 13, (255, 235, 150)),
-        ("TAPE VAULT", (x_vault, 18.05), 15, (255, 170, 215)), ("ON THE AIR", (x_tv, 18.05), 15, (170, 235, 255)),
-        ("CALL IN", (x_mic, 18.05), 16, (255, 235, 150)), ("TRANSMITTER", (-5.9, 12.6), 15, (255, 190, 190)),
-        ("PHONE LINES", (5.0, 11.4), 14, (255, 235, 150)), ("ALLEY", (4.6, 15.4), 15, (170, 255, 190)),
+        ("REC LOOP", (C - 2.5, 18.55), 13, (255, 150, 140)), ("REC LOOP", (C + 2.5, 18.55), 13, (255, 150, 140)),
+        ("PLAY", (4.0, 19.1), 17, (170, 255, 190)), ("CALL IN", (6.05, 17.1), 13, (255, 235, 150)),
+        ("GHOST CALLERS", (-7.3, 17.4), 11, (255, 170, 215)), ("TRANSMITTER", (-5.2, 20.1), 11, (255, 235, 150)),
     ]
     base = "res://assets/tables/deadair/"
     t.extra = {
         "title": ["DEAD", "AIR"], "name": "DEAD AIR",
-        "scoop": [x_tv, 15.9], "scoop_eject": [x_tv, 17.9],
+        "scoop": [x_tv, 16.4], "scoop_eject": [x_tv, 18.5],
         "theme": {
             "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
             "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
@@ -690,9 +691,9 @@ def deadair():
         "text": {"intro": ["DEAD AIR", "YOU'RE ON THE AIR"], "letters_done": ["GHOST SPELLED", "EXTRA BALL"],
                  "letters_again": "GHOST SPELLED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
         "features": {"rules": "deadair"},
-        "da": {"vault": [x_vault, 15.9], "tv": [x_tv, 15.9], "mic": [x_mic, 16.4], "captive": [-7.4, 16.6],
-               "tower": [-7.4, 14.2], "eddie": [4.6, 4.6], "knob": [cc[0], cc[1], cr],
-               "rec": [-5.4, 16.2], "play": [0.6, 10.2]},
+        "da": {"vault": [x_tv, 13.75], "tv": [x_tv, 16.4], "mic": [6.05, 16.4],
+               "tower": [-8.9, 4.2], "eddie": [4.6, 4.6], "knob": [cc[0], cc[1], cr],
+               "rec": [-5.65, 20.0], "play": [5.85, 12.9]},
         "sfx": {},
         "voice": {"start": "v_welcome", "gameover": "v_gameover", "saved": "v_rewind", "multiball": "v_interrupt",
                   "rolling": "v_rolling", "play": "v_play", "double": "v_double", "rewind": "v_rewind",

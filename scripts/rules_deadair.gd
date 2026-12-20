@@ -2,15 +2,16 @@ class_name DaRules
 extends RefCounted
 ## Rules for DEAD AIR. You are the overnight operator of a haunted 1957 broadcast station.
 ##
-## Ghost Recording: the red REC ramp (left) records six seconds of the ball. The green PLAY ramp
-##   (upper flipper) replays the newest tape as a ghost ball that scores on everything it touches.
+## Ghost Recording: the red REC loop (the horseshoe in the centre) records six seconds of the ball.
+##   The green PLAY ramp (right) replays the newest tape as a ghost ball that scores on everything
+##   it touches.
 ##   Make the same kind of shot as the ghost within two seconds for a Synchronized Shot.
 ## Rewind: you start with one. Knock down the three Ghost Callers, or call in on the microphone five
 ##   times, to earn another (two at most). When the ball drains, the last three seconds run
 ##   backwards and you get another go.
 ## Programs: the television starts the next channel's program. A program stays on until you finish
 ##   it, even across balls. Finish all six for channel 13.
-## Multiballs: Broadcast Interruption (lock three balls in the tape vault), Ghost Orchestra (three
+## Multiballs: Broadcast Interruption (drop the Ghost Callers, then lock three balls in the TV), Ghost Orchestra (three
 ##   stored tapes, then the television), Signal Overload (charge the tower with bumpers and orbits).
 
 const CH := ["02", "03", "05", "07", "09", "11"]
@@ -18,11 +19,12 @@ const PROGRAMS := ["MIDNIGHT MATINEE", "GRAVEYARD SHIFT", "ATTACK FROM MARSDEN",
 		"DIAL M FOR MIDNIGHT", "CARTOON CATASTROPHE"]
 const GOALS := ["HIT THE LIT BEACON", "ANY TARGETS  GHOST HITS COUNT TRIPLE", "SHOOT THE RAMPS", "SHOOT THE ORBITS",
 		"CALL IN  THEN A RAMP  THEN THE TV", "BOUNCE OFF THE SLINGSHOTS"]
-const NEED := [5, 24, 3, 3, 3, 12]
+const NEED := [4, 15, 2, 2, 3, 8]
 const REC_TICKS := 360          # six seconds
 const CHARGE_FULL := 120
 const JACKPOT := 10000000
 const SHOTS := ["ramp_l", "ramp_r", "orbit_l", "orbit_r", "mic"]
+const STEP4 := "KNOCK DOWN THE GHOST CALLERS"
 
 var g: Game
 var toys = null
@@ -54,7 +56,8 @@ var lane_at := [0, 0]
 var skill_lane := 0
 var captures: Array = []
 var kick_lit := true
-var cap_at := 0
+var loop_at_t := -9.0
+var now_t := 0.0
 var loop_at := -10000
 var wiz := false
 var wiz_ready := false
@@ -135,7 +138,7 @@ func debug(what: String) -> void:
 		charge = CHARGE_FULL
 		_overload()
 	elif what == "interrupt":
-		_interrupt(Vector2(g.table["da"]["vault"][0], 17.9))
+		_interrupt(Vector2(g.table["scoop_eject"][0], g.table["scoop_eject"][1]))
 	elif what == "wizard" or what == "final":
 		done = [true, true, true, true, true, true]
 		_start_wizard()
@@ -249,6 +252,7 @@ func _sync() -> void:
 
 # ------------------------------------------------------------------ per frame
 func tick(dt: float) -> void:
+	now_t += dt
 	_record()
 	_replay()
 	_remember()
@@ -463,10 +467,6 @@ func lamps() -> void:
 			m = 3
 		v.set_lamp("lane%d" % i, m)
 	for i in range(3):
-		var lm := 1 if lines[i] else 0
-		if wiz and wiz_step == 4:
-			lm = 0 if lines[i] else 3
-		v.set_lamp("line%d" % i, lm)
 		v.set_lamp("tape%d" % i, 1 if i < tapes.size() else (3 if rec != null and i == tapes.size() else 0))
 		v.set_lamp("tower%d" % i, 1 if charge >= (i + 1) * CHARGE_FULL / 3 else (2 if charge > i * CHARGE_FULL / 3 else 0))
 	for i in range(2):
@@ -476,11 +476,12 @@ func lamps() -> void:
 	for i in range(6):
 		v.set_lamp("ch%d" % i, 1 if done[i] else (3 if i == prog else (2 if i == nxt and prog < 0 else 0)))
 	v.set_lamp("ch6", 3 if (wiz or wiz_ready) else 0)
-	v.set_lamp("vault", 3 if vault_open else 1)
+	v.set_lamp("loop_r", 3 if rec == null else 1)
+	v.set_lamp("gap", 2)
 	var tv := 2
 	if wiz:
 		tv = 3 if wiz_step == 5 else 0
-	elif wiz_ready or (tapes.size() >= 3 and not g.multiball) or (prog == 4 and prog_n == 2):
+	elif wiz_ready or vault_open or (tapes.size() >= 3 and not g.multiball) or (prog == 4 and prog_n == 2):
 		tv = 3
 	elif prog >= 0:
 		tv = 1
@@ -492,7 +493,6 @@ func lamps() -> void:
 	v.set_lamp("orbit_r", 1)
 	v.set_lamp("outlane_l", 1 if kick_lit else 0)
 	v.set_lamp("cap", 0 if kick_lit else 3)
-	v.set_lamp("alley", 2)
 	if mb == "interrupt" and hot != "":
 		for s in SHOTS:
 			v.set_lamp(s, 3 if s == hot else 0)
@@ -501,6 +501,7 @@ func lamps() -> void:
 		v.set_lamp("orbit_r", 3 if wiz_step == 2 else 0)
 		v.set_lamp("ramp_r", 3 if wiz_step == 3 else 0)
 		v.set_lamp("ramp_l", 1)
+		v.set_lamp("loop_r", 1)
 
 
 # ------------------------------------------------------------------ events
@@ -527,10 +528,6 @@ func _dispatch(kind: String, id: String, val: float, ball: PinPhysics.Ball) -> b
 				_drop(int(id.substr(4)))
 			elif id == "stand_mic":
 				_mic()
-			elif id == "stand_cap":
-				_captive()
-			else:
-				_line("abc".find(id.substr(6)))
 			return true
 		"ramp_exit":
 			_ramp(id, ball)
@@ -631,12 +628,24 @@ func _drop(i: int) -> void:
 	g.view.set_drop(i, true)
 	_add(25000)
 	g.play("drop")
+	if wiz:
+		if wiz_step == 4:
+			_add(2000000)
+			if g.drops[0] and g.drops[1] and g.drops[2]:
+				wiz_step = 5
+				g.hud.message("THE ENTITY IS BEATEN", "SHOOT THE TELEVISION", 3.0)
+				g.play("organ")
+				g.view.flash()
+			else:
+				g.hud.message("WEAK POINT DESTROYED", "%d TO GO" % g.drops.count(false), 1.6)
+		return
 	_progress(1)
 	if g.drops[0] and g.drops[1] and g.drops[2]:
+		kick_lit = true
 		vault_open = true
 		rewinds = mini(rewinds + 1, 2)
 		_add(100000)
-		g.hud.message("GHOST CALLERS RELEASED", "REWIND EARNED  THE TAPE VAULT IS OPEN", 2.2)
+		g.hud.message("GHOST CALLERS RELEASED", "REWIND EARNED  THE TV LOCKS A BALL", 2.2)
 		_say("caller", 10.0)
 		g.view.flash()
 		_sync()
@@ -666,52 +675,6 @@ func _mic() -> void:
 		_award(25000, "YOU'RE ON THE AIR", 0.9)
 
 
-func _captive() -> void:
-	var now := Time.get_ticks_msec()
-	if not ghosting:
-		if now - cap_at < 400:
-			return
-		cap_at = now
-	g.play("target")
-	g.view.stand_hit("cap")
-	if toys:
-		toys.captive_hit()
-	_progress(1, 3 if ghosting else 1)
-	if kick_lit:
-		_award(25000, "STATIC SHOCK", 1.0)
-	else:
-		kick_lit = true
-		_add(50000)
-		g.hud.message("STATIC SHOCK", "KICKBACK LIT", 1.6)
-
-
-func _line(i: int) -> void:
-	g.play("target")
-	g.view.stand_hit("abc"[i])
-	_shot("target")
-	_progress(1, 3 if ghosting else 1)
-	if wiz:
-		if wiz_step == 4 and not lines[i]:
-			lines[i] = true
-			_add(2000000)
-			if lines[0] and lines[1] and lines[2]:
-				wiz_step = 5
-				g.hud.message("THE ENTITY IS BEATEN", "SHOOT THE TELEVISION", 3.0)
-				g.play("organ")
-				g.view.flash()
-			else:
-				g.hud.message("WEAK POINT DESTROYED", "%d TO GO" % lines.count(false), 1.6)
-		return
-	_add(25000)
-	lines[i] = true
-	if lines[0] and lines[1] and lines[2]:
-		lines = [false, false, false]
-		g.x2_time = 25.0
-		_award(250000, "ALL LINES ARE BUSY", 1.4)
-		g.hud.message("ALL LINES ARE BUSY", "2X SCORING 25 SEC", 2.0)
-		_say("ratings", 10.0)
-
-
 func _ramp(side: String, ball: PinPhysics.Ball) -> void:
 	g.view.flash_lamp("ramp_" + side, 0.8)
 	g.play("target")
@@ -725,9 +688,9 @@ func _ramp(side: String, ball: PinPhysics.Ball) -> void:
 			for t in tapes:
 				_play_tape(t, false)
 			wiz_step = 4
-			lines = [false, false, false]
+			_reset_drops()
 			_add(5000000)
-			g.hud.message("THE GHOSTS ARE LOOSE", "HIT ALL THREE PHONE LINES", 3.0)
+			g.hud.message("THE GHOSTS ARE LOOSE", STEP4, 3.0)
 			g.play("static")
 			_sync()
 		return
@@ -755,7 +718,7 @@ func _ramp(side: String, ball: PinPhysics.Ball) -> void:
 			_sync()
 		elif not taken:
 			g.hud.message("NO TAPE LOADED" if tapes.is_empty() else "RAMP",
-					"SHOOT THE RED REC RAMP" if tapes.is_empty() else Hud.commas(100000 * mult), 1.2)
+					"SHOOT THE RED REC LOOP" if tapes.is_empty() else Hud.commas(100000 * mult), 1.2)
 
 
 func _sensor(id: String, vy: float, ball: PinPhysics.Ball) -> bool:
@@ -763,6 +726,8 @@ func _sensor(id: String, vy: float, ball: PinPhysics.Ball) -> bool:
 		# val carries the recorded ball's speed down the table
 		if id.begins_with("orbit") and vy < -4.0:
 			_orbit(id.substr(6))
+		elif id == "loop":
+			_ramp("l", null)
 		elif id.begins_with("lane"):
 			_add(3000)
 		return true
@@ -783,11 +748,16 @@ func _sensor(id: String, vy: float, ball: PinPhysics.Ball) -> bool:
 		if lanes[0] and lanes[1]:
 			lanes = [false, false]
 			g.bonus_x = mini(g.bonus_x + 1, 5)
-			g.hud.message("ON THE AIR", "BONUS %dX" % g.bonus_x, 1.5)
+			g.x2_time = 25.0
+			g.hud.message("ON THE AIR", "BONUS %dX  2X SCORING 25 SEC" % g.bonus_x, 2.0)
+			_say("ratings", 10.0)
 		return true
-	if id == "vault":
-		if not _held(ball):
-			_vault(ball)
+	if id == "loop":
+		# round the horseshoe: only a ball that is really travelling counts, and only once a pass
+		if absf(ball.vel.x) > 5.0 and now_t - loop_at_t > 0.8:
+			loop_at_t = now_t
+			g._count("da:loop_shot")
+			_ramp("l", ball)
 		return true
 	if id == "tv":
 		if not _held(ball):
@@ -846,26 +816,6 @@ func _orbit(side: String) -> void:
 		_sync()
 
 
-func _vault(ball: PinPhysics.Ball) -> void:
-	var out := Vector2(g.table["da"]["vault"][0], 17.9)
-	_capture(ball, 1.3, out, Vector2(randf_range(-3.0, 3.0), 14.0), "vault")
-	g.play("clunk")
-	if wiz or g.multiball:
-		_add(250000)
-		return
-	if locked < 2:
-		locked += 1
-		_award(250000 * locked, "BALL %d LOCKED IN THE VAULT" % locked, 1.8)
-		captures.pop_back()
-		g.phys.remove_ball(ball)
-		g._serve(true)
-	else:
-		captures.pop_back()
-		g.phys.remove_ball(ball)
-		_interrupt(out)
-	_sync()
-
-
 func _interrupt(out: Vector2) -> void:
 	locked = 0
 	_reset_drops()
@@ -910,6 +860,19 @@ func _tv(ball: PinPhysics.Ball) -> void:
 		wiz_ready = false
 		_capture(ball, 4.4, out, vel, "tv")
 		_start_wizard()
+		return
+	if vault_open and not g.multiball:
+		# the tape vault: the TV keeps two balls and the third lets all three out
+		g.play("clunk")
+		if locked < 2:
+			locked += 1
+			_award(250000 * locked, "BALL %d LOCKED IN THE VAULT" % locked, 1.8)
+			g.phys.remove_ball(ball)
+			g._serve(true)
+		else:
+			g.phys.remove_ball(ball)
+			_interrupt(out)
+		_sync()
 		return
 	_capture(ball, 1.8, out, vel, "tv")
 	if prog == 4 and prog_n == 2:

@@ -192,34 +192,41 @@ chandelier, moving portraits and opening corridor doors.
 It is 1957 and you are the overnight operator of a haunted broadcast station. Your host is
 Eddie Static, the ghost in the television.
 
-- **Ghost Recording.** The red **REC** ramp (left) records the next six seconds of that ball.
-  The green **PLAY** ramp (side ramp, shot from the upper flipper) replays the newest tape as
-  a glowing ghost ball. The ghost scores on everything it touches while your real ball stays
+Dead Air has a layout of its own. A horseshoe loop fills the centre: up one leg, round the top
+and back down the other leg to the opposite flipper. The television sits inside it. One long
+ramp on the right crosses the whole table and comes back to the left flipper. There is no
+upper flipper, so every main shot is made from the bottom two.
+
+- **Ghost Recording.** The red **REC** loop (the horseshoe, from either side) records the next
+  six seconds of that ball. The green **PLAY** ramp (right) replays the newest tape as a
+  glowing ghost ball. The ghost scores on everything it touches while your real ball stays
   under your control. Up to three tapes are kept (lamps T1 to T3).
-- **Synchronized Shot**: make the same kind of shot as a ghost (a ramp, an orbit, a target)
-  within two seconds of it for 1,000,000.
-- **Rewind.** You start with one. Knock down the three Ghost Callers, or call in on the
-  microphone five times, to earn another (two at most, lamps RW). When the ball drains, the
-  last three seconds run backwards and you get another go.
-- **The television** (centre bay) starts the next channel's program. A program stays on until
-  you finish it, even across balls. Each is worth 5,000,000.
-  - 02 Midnight Matinee: hit the bumpers (the monster's weak point moves between them) 5 times.
-  - 03 Graveyard Shift: 24 target hits; a ghost ball's hits count triple.
-  - 05 Attack from Marsden: 3 ramps.
-  - 07 The Weather Report: 3 orbits. Every orbit calls lightning onto the tower.
-  - 09 Dial M for Midnight: the microphone, then a ramp, then the television.
-  - 11 Cartoon Catastrophe: 12 slingshot bounces.
-- **Broadcast Interruption** (3 balls): the Ghost Callers open the tape vault (left bay). It
-  keeps two balls and the third lets all three out. One flashing shot is a 10,000,000 jackpot.
+- **Synchronized Shot**: make the same kind of shot as a ghost (loop or ramp, an orbit, a
+  target) within two seconds of it for 1,000,000.
+- **Rewind.** You start with one. Knock down the three Ghost Callers (the angled drop targets
+  on the left), or call in on the microphone five times, to earn another (two at most, lamps
+  RW). When the ball drains, the last three seconds run backwards and you get another go.
+- **The television** (inside the horseshoe, straight up the middle) starts the next channel's
+  program. A program stays on until you finish it, even across balls. Each is worth 5,000,000.
+  - 02 Midnight Matinee: hit the lit bumper (the monster's weak point moves) 4 times.
+  - 03 Graveyard Shift: 15 target hits; a ghost ball's hits count triple.
+  - 05 Attack from Marsden: 2 loops or ramps.
+  - 07 The Weather Report: 2 orbits. Every orbit calls lightning onto the tower.
+  - 09 Dial M for Midnight: the microphone, then a loop or ramp, then the television.
+  - 11 Cartoon Catastrophe: 8 slingshot bounces.
+- **Broadcast Interruption** (3 balls): knocking down the Ghost Callers opens the tape vault in
+  the television. It keeps two balls and the third lets all three out. One flashing shot is a
+  10,000,000 jackpot.
 - **Ghost Orchestra**: with three tapes stored, the television plays all three at once on a
   loop beside two live balls.
 - **Signal Overload** (6 balls): bumpers and orbits charge the radio tower. When it is full,
-  six balls come out and every ramp raises the playfield multiplier, up to 6X.
-- **Phone lines** (1-2-3, upper right): all three for 2X scoring. **Kickback** from the
-  captive ball, far left, as on The Last Resort.
+  six balls come out and every loop or ramp raises the playfield multiplier, up to 6X.
+- **The transmitter gap** beside the Ghost Callers is the way up to the bumpers.
+  **ON and AIR** top lanes together give 2X scoring. **Kickback** on the left outlane starts
+  lit and is relit by the Ghost Callers.
 - **Channel 13, Dead Air**: with all six programs done the television goes dark. You have 90
   seconds and cannot lose a ball: restore power (8 bumper hits), charge the tower (an orbit),
-  release the tapes (PLAY ramp), destroy the three weak points (phone lines), then shoot the
+  release the tapes (PLAY ramp), knock down the three Ghost Callers, then shoot the
   television for the 100,000,000 Final Broadcast. Progress is kept for a second try.
 
 Left out of the brief for now: channel surfing (programs that reshape the playfield), tape

@@ -267,15 +267,6 @@ func _balls() -> void:
 		q.visible = false
 		add_child(q)
 		ghost_glows.append(q)
-	var steel := _mat(Color(0.92, 0.93, 0.96), 0.0, 1.0, 0.12)
-	var c: Array = da["captive"]
-	cap_home = view.p3(c[0], c[1], 0.53)
-	cap_ball = _ball(0.53, cap_home, steel)
-	var vt: Array = da["vault"]
-	for i in range(2):
-		var mi := _ball(0.53, view.p3(vt[0] - 0.56 + 1.12 * i, vt[1] + 0.75, 0.53), steel)
-		mi.visible = false
-		lock_balls.append(mi)
 
 
 func set_ghost(i: int, on: bool, x := 0.0, y := 0.0, h := 0.0) -> void:
@@ -369,5 +360,3 @@ func update(delta: float) -> void:
 	eddie.position = eddie_home + Vector3(sin(clock * 0.9) * 0.18, bob + absf(jig), 0)
 	eddie.modulate = Color(1, 1, 1) if not mono else Color(0.8, 0.8, 0.85)
 	# captive ball
-	cap_t = maxf(0.0, cap_t - delta)
-	cap_ball.position = cap_home + Vector3(0, 0, -1.0 * sin(cap_t / 0.35 * PI) * 0.6)
