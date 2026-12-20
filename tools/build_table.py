@@ -877,6 +877,21 @@ def synth_sfx():
     save("tilt", np.sign(np.sin(2 * np.pi * 70 * tt)) * 0.5 * np.exp(-2 * tt))
     save("bonus", tone(1046, 0.08, 20, "sq") * 0.4)
 
+    # Sub-bass thumps, layered under the hits for cabinets with a subwoofer. Each is a sine
+    # that drops in pitch, like a solenoid slapping wood, with a short attack so it does not click.
+    def thump(f0, f1, n, decay, amp):
+        tt = t(n)
+        f = f1 + (f0 - f1) * np.exp(-tt * 28.0)
+        x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-decay * tt)
+        x *= np.minimum(1.0, tt / 0.004)
+        return x * amp
+
+    save("sub_flip", thump(95, 48, 0.16, 22, 0.95))
+    save("sub_sling", thump(110, 52, 0.18, 20, 0.95))
+    save("sub_bump", thump(120, 44, 0.26, 14, 1.0))
+    save("sub_drop", thump(80, 40, 0.22, 16, 0.9))
+    save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
+
 
 TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort}
 

@@ -37,6 +37,12 @@ top-down with the whole table in view, and a low player's-eye view. The choice i
 | Fullscreen    | F11                      |
 | Quit          | Esc                      |
 
+### Subwoofer thumps
+
+Flippers, slingshots, bumpers, drop targets, the plunger and jackpots each fire a short
+sub-bass thump (mostly below 120 Hz) under their normal sound. Set the strength with
+`pi/run.sh --bass=1.5` (0 to 2, remembered; 0 turns them off).
+
 ### Picture quality
 
 The 3D picture is smoothed with 4x MSAA. On a desktop it is also rendered at the size it is

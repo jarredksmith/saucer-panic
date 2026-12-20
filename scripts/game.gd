@@ -19,6 +19,8 @@ var phys: PinPhysics
 var view: TableView
 var hud: Hud
 var sfx := {}
+var sub := {}
+var bass := 1.0
 var music: AudioStreamPlayer
 var bot := false
 var stats := {}
@@ -123,6 +125,20 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 		pl.volume_db = -4.0
 		add_child(pl)
 		sfx[n] = pl
+	# sub-bass layer for a subwoofer: a low thump under the mechanical hits
+	var scf := ConfigFile.new()
+	scf.load("user://settings.cfg")
+	bass = float(scf.get_value("audio", "bass", 1.0))
+	for n in ["sub_flip", "sub_sling", "sub_bump", "sub_drop", "sub_knock"]:
+		var sp := "res://assets/sfx/%s.wav" % n
+		if not ResourceLoader.exists(sp) or bass <= 0.0:
+			continue
+		var spl := AudioStreamPlayer.new()
+		spl.stream = load(sp)
+		spl.volume_db = linear_to_db(bass)
+		spl.max_polyphony = 3
+		add_child(spl)
+		sub[n] = spl
 	voice = AudioStreamPlayer.new()
 	voice.volume_db = 0.0
 	add_child(voice)
@@ -155,9 +171,17 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	_enter_attract()
 
 
+const SUB_FOR := {"flipper": "sub_flip", "sling": "sub_sling", "bumper": "sub_bump", "drop": "sub_drop",
+		"target": "sub_drop", "launch": "sub_knock", "explode": "sub_knock", "saucer_hit": "sub_knock",
+		"jackpot": "sub_knock", "chomp": "sub_bump", "thunder": "sub_knock"}
+
+
 func play(n: String) -> void:
 	if sfx.has(n):
 		sfx[n].play()
+	var low: String = SUB_FOR.get(n, "")
+	if low != "" and sub.has(low):
+		sub[low].play()
 
 
 func say(key: String, cooldown := 0.0) -> void:

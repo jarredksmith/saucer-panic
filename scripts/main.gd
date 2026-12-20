@@ -75,6 +75,10 @@ func _ready() -> void:
 	q_level = clampi(int(cf.get_value("display", "level", 1 if on_pi else 0)), 0, QUALITY.size() - 1)
 	aa = int(cf.get_value("display", "aa", QUALITY[q_level][0]))
 	sharp = float(cf.get_value("display", "scale", QUALITY[q_level][1]))
+	# --bass=0..2 sets the strength of the subwoofer thumps (0 turns them off); remembered
+	if args.has("bass"):
+		cf.set_value("audio", "bass", clampf(float(args["bass"]), 0.0, 2.0))
+		cf.save(SETTINGS)
 	if args.has("aa") or args.has("scale"):
 		q_auto = false
 		aa = int(args.get("aa", str(aa)))
