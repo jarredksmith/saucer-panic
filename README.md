@@ -225,6 +225,41 @@ Eddie Static, the ghost in the television.
 Left out of the brief for now: channel surfing (programs that reshape the playfield), tape
 splicing, possession events, and sound playing backwards during a rewind.
 
+## Rules: Bad Medicine
+
+Rattlesnake, Arizona, 1974. You are the apprentice of Dr. Vincent V. Viper, whose miracle
+tonic cures everything, just never how you expect.
+
+- **Mix your own medicine.** Four shots each add an ingredient to the bottles on the wagon:
+  **Snake Venom** (left orbit, or the Venom ramp off the upper flipper for a double dose),
+  **Cactus Juice** (right orbit), **Moonshine** (right ramp) and **Miracle Dust** (the wagon,
+  centre bay). Every three make a prescription worth 1,000,000 plus a bonus for bumper hits.
+- **20 recipes.** What a prescription does comes from what went into it: venom brings ramp
+  jackpots, cactus juice makes the ball grow or adds balls, moonshine tips the room from side
+  to side, miracle dust brings resurrections and multipliers. Three of a kind are the big ones:
+  Rattlesnake Rampage, Giant Ball, Drunken Multiball and Resurrection.
+- **The prescription book.** Each recipe you find for the first time pays 500,000 and stays
+  found between games and after power-off. The end of the game shows how many of 20 you have.
+- **Giant Ball.** The ball swells to 1.6 times its size. It is too big to drain or to fit the
+  outlanes. Shoot the antidote (left bay) to end any effect early for 500,000.
+- **Side effects.** Every prescription also rolls one: long flippers, a moment of reversed
+  gravity, jumpy bumpers that score triple, a ball that splits on the next bumper, or none.
+- **Six townsfolk.** Hit a resident's target (three drop targets, three standups for the upper
+  flipper) to put them in the waiting room. The next prescription treats whoever has waited
+  longest, with an unfortunate cure and 2,500,000.
+- **Dr. Viper's deal.** Every third visit to the wagon he holds the ball and offers a deal:
+  left flipper for a safe 500,000, right flipper for the mystery tonic (an extra ball, 5X
+  scoring, a resurrection, utter chaos, or tap water).
+- **Resurrection.** With one in hand (lamps RIP, two at most) a drained ball comes back.
+- **Cash box** (right bay): every prescription sold adds to it; shoot it to collect.
+  **Kickback** on the right outlane, lit by the captive ball.
+- **THE FDA IS HERE!** With all six treated, shoot the wagon. Four balls, 90 seconds, nobody
+  lost: a drop target, five bumper hits, a ramp, the cash box, an orbit, then the wagon to
+  escape for 50,000,000. Progress is kept for a second try.
+
+Left out of the brief for now: the X-ray layer under the playfield, wandering bumpers, the
+giant hand, magnetic balls, a second pair of flippers, and a playfield change for each patient.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the

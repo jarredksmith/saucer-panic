@@ -52,6 +52,8 @@ class Flipper:
 
 var R := 0.53
 var gravity := 44.0
+var gx := 0.0               # sideways pull, for tables that tip the room (Bad Medicine)
+var base_r := 0.53
 var drain_y := 39.3
 var lane_x := 8.6
 
@@ -96,6 +98,7 @@ var mov_r := PackedFloat32Array()
 
 func setup(t: Dictionary) -> void:
 	R = t["ball_r"]
+	base_r = R
 	gravity = t["gravity"]
 	drain_y = t["drain_y"]
 	lane_x = t["walls"][1]
@@ -186,7 +189,7 @@ func _smooth(raw: Array[Vector3]) -> PackedVector3Array:
 func _build_grid() -> void:
 	grid_s.clear()
 	grid_c.clear()
-	var m := R + 0.3
+	var m := maxf(R, base_r * 1.7) + 0.3      # room for the ball at its largest
 	for row in range(ROWS):
 		for col in range(COLS):
 			var x0 := -10.0 + col * CELL - m
@@ -325,7 +328,7 @@ func _step_flippers(h: float) -> void:
 
 
 func _step_ball(b: Ball, h: float) -> void:
-	var vx := b.vel.x
+	var vx := b.vel.x + gx * h
 	var vy := b.vel.y + gravity * h
 	var damp := 1.0 - 0.05 * h
 	vx *= damp

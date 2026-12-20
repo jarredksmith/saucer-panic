@@ -705,6 +705,117 @@ def deadair():
     return t, out
 
 
+def badmedicine():
+    """BAD MEDICINE. A 1974 snake-oil medicine show on the Oklahoma skeleton: the Venom ramp off
+    the upper left flipper, the Moonshine ramp on the right, the pharmacy bumpers upper right, and
+    three bays under the roof (the townsfolk in front of the antidote, the wagon, the cash box)."""
+    t = Table("badmedicine")
+    t.shell()
+    t.guides()
+    t.seg((C, 3.2), (C, 5.5), h=0.7)
+    t.post((C, 3.2), 0.2)
+    t.post((C, 5.5), 0.2)
+    for i, lx in enumerate((-2.7, 1.3)):
+        t.lane_x.append(lx)
+        t.sensor("lane%d" % i, (lx, 3.9), 1.2)
+        t.insert("lane%d" % i, (lx, 6.1), 0.48, (0.45, 1.0, 0.3), "Rx")
+    t.pop_bumpers([(3.2, 8.8), (0.5, 8.1), (1.9, 11.2)])       # the pharmacy, upper right
+    names = ["BUCK", "ZEKE", "LOU", "DAISY", "DOC", "EARL"]
+    # three of the townsfolk are standups on a sloping wall, upper left, for the upper flipper
+    sa, sb = (-4.3, 11.0), (-7.0, 9.4)
+    for i, key in enumerate("abc"):
+        p = [(sa[0] + (sb[0] - sa[0]) * f, sa[1] + (sb[1] - sa[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(p[0], p[1], k="stand_" + key, h=0.9, e=0.6)
+    t.post(sa, 0.2)
+    t.post(sb, 0.2)
+    roof = lambda x: 13.9 + (5.1 - x) * 0.18
+    t.seg((7.0, 13.6), (5.1, 13.9))
+    t.seg((5.1, 13.9), (-4.3, roof(-4.3)))
+    t.seg((5.1, 13.9), (5.1, 15.6))
+    t.post((-4.3, roof(-4.3) + 0.24), 0.2)
+    t.ramp_lane(mx, "r")                                      # the Moonshine ramp
+    x_ant, x_wag, x_cash = -3.1, C, 1.7
+    for x in (-1.9, 0.5):
+        t.seg((x, roof(x)), (x, 17.3))
+        t.post((x, 17.3), 0.18)
+    t.seg((-4.3, roof(-4.3)), (-4.3, 17.3))
+    t.post((-4.3, 17.3), 0.2)
+    for i in range(3):                                       # the other three townsfolk are drop targets
+        t.seg((-4.3 + 0.8 * i, 17.3), (-4.3 + 0.8 * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
+    t.sensor("antidote", (x_ant, 16.25), 0.5)
+    t.sensor("wagon", (x_wag, 15.9), 0.6)
+    t.sensor("cash", (x_cash, 15.7), 0.6)
+    t.holes += [((x_ant, 16.25), (120, 255, 90)), ((x_wag, 15.9), (255, 200, 60)), ((x_cash, 15.7), (255, 150, 40))]
+    t.dark.append(([(-4.3, roof(-4.3)), (-1.9, roof(-1.9)), (-1.9, 17.3), (-4.3, 17.3)], (10, 36, 14, 215)))
+    t.dark.append(([(-1.9, roof(-1.9)), (0.5, roof(0.5)), (0.5, 17.3), (-1.9, 17.3)], (60, 12, 10, 215)))
+    t.dark.append(([(0.5, roof(0.5)), (2.9, roof(2.9)), (2.9, 17.3), (0.5, 17.3)], (50, 30, 6, 215)))
+    t.dark.append(([(2.9, roof(2.9)), (5.1, 13.9), (5.1, 18.6), (2.9, 18.4)], (90, 50, 6, 150)))
+    # Captive ball on the far right. Hitting it lights the kickback.
+    t.seg((5.1, 15.9), (7.0, 15.9), k="stand_cap", h=0.9, e=0.7)
+    t.dark.append(([(7.0, 13.6), (5.1, 13.9), (5.1, 15.9), (7.0, 15.9)], (40, 24, 8, 220)))
+    t.insert("cap", (6.05, 18.8), 0.5, (1.0, 0.8, 0.2), "KICK")
+    # Upper flipper at the foot of the left alley. It shoots the townsfolk and the Venom ramp.
+    t.more_flippers.append({"side": "l", "pivot": [-7.9, 17.7], "len": 2.5, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
+    t.post((-7.9, 17.7), 0.2)
+    side = [(1.1, 12.2, 0.0), (0.2, 10.6, 1.4), (0.2, 8.4, 2.6), (2.4, 6.7, 3.0), (5.8, 7.2, 3.0), (7.9, 10.5, 3.0),
+            (7.9, 15.0, 2.9), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
+    t.ramps.append({"id": "l", "zone": [mx(2.3), 11.2, mx(-0.1), 13.0], "dir": [0.55, -0.83],
+                    "path": [[mx(q[0]), q[1], q[2]] for q in side]})
+    t.insert("ramp_l", (mx(1.1), 13.7), 0.5, (0.45, 1.0, 0.3), "VENOM")
+    t.insert("antidote", (x_ant, 19.1), 0.7, (0.45, 1.0, 0.3), shape="arrow")
+    t.insert("wagon", (x_wag, 19.1), 0.8, (1.0, 0.8, 0.2), shape="arrow")
+    t.insert("cash", (x_cash, 19.1), 0.7, (1.0, 0.55, 0.15), shape="arrow")
+    t.insert("alley", (-5.7, 20.6), 0.6, (0.45, 1.0, 0.3), shape="arrow")
+    for i in range(3):                                       # the three bottles on the wagon roof
+        t.insert("bot%d" % i, (C + (i - 1) * 1.25, 20.9), 0.5, (0.5, 1.0, 0.35))
+    # the waiting room: three townsfolk down each side, clear of the doctor's face
+    for i in range(6):
+        t.insert("pat%d" % i, (-6.75 if i < 3 else mx(-6.75) - 0.35, 22.0 + (i % 3) * 1.3), 0.58,
+                 (1.0, 0.55, 0.15) if i < 3 else (0.3, 0.85, 1.0), names[i])
+    for i in range(2):                                       # resurrections in hand
+        t.insert("res%d" % i, (-7.3 + i * 1.1, 26.05), 0.42, (0.8, 0.6, 1.0), "RIP")
+    for i in range(3):                                       # the cash box filling
+        t.insert("cash%d" % i, (mx(-6.75) - 1.2 + i * 0.85, 26.05), 0.36, (1.0, 0.8, 0.2), "$")
+    t.lower_playfield("TONIC", letter_col=(0.5, 1.0, 0.35), extra_pos=(C, 32.0))
+    t.captions = [
+        ("VENOM", (mx(1.1), 14.7), 15, (200, 255, 170)), ("KICKBACK", (6.05, 17.0), 13, (255, 235, 150)),
+        ("ANTIDOTE", (x_ant, 18.05), 15, (200, 255, 170)), ("MIRACLE DUST", (x_wag, 18.05), 14, (255, 235, 150)),
+        ("CASH BOX", (x_cash, 18.05), 15, (255, 210, 150)), ("PHARMACY", (4.5, 12.6), 15, (255, 235, 200)),
+        ("TOWNSFOLK", (-6.3, 11.6), 14, (255, 235, 200)), ("ALLEY", (-6.0, 15.4), 15, (200, 255, 170)),
+        ("MOONSHINE", (mx(-5.4), 19.2), 14, (255, 190, 150)), ("VENOM", (-8.6, 20.6), 12, (200, 255, 170)), ("CACTUS JUICE", (mx(-8.0), 20.6), 11, (200, 255, 170)),
+        ("WAITING ROOM", (-6.75, 21.05), 11, (255, 235, 200)), ("WAITING ROOM", (mx(-6.75) - 0.35, 21.05), 11, (255, 235, 200)),
+    ]
+    base = "res://assets/tables/badmedicine/"
+    t.extra = {
+        "title": ["BAD", "MEDICINE"], "name": "BAD MEDICINE",
+        "scoop": [x_wag, 15.9], "scoop_eject": [x_wag, 17.9],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "badmedicine",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.92, 0.6], "title_outline": [0.8, 0.2, 0.05],
+            "rubber": [0.75, 0.12, 0.08], "trim": [0.93, 0.75, 0.3], "apron_color": [0.1, 0.28, 0.3],
+            "bumper_glow": [1.0, 0.75, 0.3], "beam": [0.5, 1.0, 0.3],
+        },
+        "text": {"intro": ["BAD MEDICINE", "STEP RIGHT UP"], "letters_done": ["TONIC SPELLED", "EXTRA BALL"],
+                 "letters_again": "TONIC SPELLED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
+        "features": {"rules": "badmedicine"},
+        "bm": {"antidote": [x_ant, 16.25], "wagon": [x_wag, 15.9], "cash": [x_cash, 15.7], "captive": [6.05, 16.6],
+               "snake": [-4.6, 5.2], "viper": [x_wag, 13.6], "stands": [[-4.75, 10.73], [-5.65, 10.2], [-6.55, 9.67]],
+               "names": names},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_soon", "saved": "v_changed", "multiball": "v_bonus",
+                  "tested": "v_tested", "bonus": "v_bonus", "doctors": "v_doctors", "changed": "v_changed",
+                  "fda": "v_fda", "soon": "v_soon", "deal": "v_deal"},
+    }
+    d = A("tables", "badmedicine")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (20, 70, 76, 230), "chevron": (255, 200, 90, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -1024,7 +1135,7 @@ def synth_sfx():
     save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)

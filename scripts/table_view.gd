@@ -87,6 +87,9 @@ var glow_col := Color(1.0, 0.5, 0.1)
 var ok_toys: OkToys           # the Oklahoma table's animated models
 var lr_toys: LrToys           # The Last Resort's animated models
 var da_toys: DaToys           # Dead Air's animated models
+var bm_toys: BmToys           # Bad Medicine's animated models
+var ball_k := 1.0
+var flip_len: Array[float] = []
 var weather_tint := Color(1, 1, 1)
 var weather_lum := 1.0
 
@@ -784,6 +787,7 @@ func _flippers() -> void:
 	for f in table["flippers"]:
 		var root := Node3D.new()
 		root.position = p3(f["pivot"][0], f["pivot"][1])
+		flip_len.append(float(f["len"]))
 		add_child(root)
 		var body := _flipper_mesh(f["len"], float(f["r0"]) - 0.05, float(f["r1"]) - 0.05)
 		_add(body, _two_sided(_mat(Color(0.98, 0.98, 0.95), 0.0, 0.12)), Vector3.ZERO, root)
@@ -882,6 +886,11 @@ func _saucer() -> void:
 		da_toys = DaToys.new()
 		add_child(da_toys)
 		da_toys.setup(self, table)
+	elif toy_kind == "badmedicine":
+		saucer_home = p3(sc[0], sc[1], 0.0)
+		bm_toys = BmToys.new()
+		add_child(bm_toys)
+		bm_toys.setup(self, table)
 	elif toy_kind == "exit":
 		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
 		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
@@ -1120,6 +1129,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		if vis:
 			var b: PinPhysics.Ball = phys.balls[i]
 			ball_nodes[i].position = p3(b.pos.x, b.pos.y, b.height + phys.R)
+			if ball_k != phys.R / phys.base_r:
+				ball_nodes[i].scale = Vector3.ONE * (phys.R / phys.base_r)
 			var under := maxf(b.height, 0.0)
 			shadow_nodes[i].position = p3(b.pos.x + 0.12 + under * 0.1, b.pos.y + 0.15 + under * 0.12, 0.02)
 			shadow_nodes[i].visible = b.height > -0.1
@@ -1127,10 +1138,13 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		if ball_glows[i].visible:
 			ball_glows[i].position = ball_nodes[i].position * Vector3(1, 0, 1) + Vector3(0, 0.035, 0)
 			ball_glows[i].material_override.albedo_color = Color(1.0, 0.95, 0.7) * (0.55 * dark)
+	ball_k = phys.R / phys.base_r
 	# flippers
 	for i in range(flipper_nodes.size()):
 		var f: PinPhysics.Flipper = phys.flippers[i]
 		flipper_nodes[i].rotation.y = -f.angle if f.sgn > 0.0 else PI + f.angle
+		if flip_len.size() > i and flip_len[i] > 0.0 and absf(flipper_nodes[i].scale.x - f.length / flip_len[i]) > 0.001:
+			flipper_nodes[i].scale = Vector3(f.length / flip_len[i], 1, 1)
 	# plunger
 	plunger.position.z = 39.1 + charge * 0.9
 	# bumpers
@@ -1165,6 +1179,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		lr_toys.update(delta)
 	elif toy_kind == "deadair":
 		da_toys.update(delta)
+	elif toy_kind == "badmedicine":
+		bm_toys.update(delta)
 	elif toy_kind == "exit":
 		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
 		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05
