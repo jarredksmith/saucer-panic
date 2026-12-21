@@ -320,7 +320,7 @@ func _fix_nudge() -> void:
 func _enter_attract() -> void:
 	state = ATTRACT
 	state_time = 0.0
-	hud.show_attract(true, high_score, last_score, String(board[0][0]) if not board.is_empty() else "")
+	hud.show_attract(true, board, last_score)
 	view.set_blackout(false)
 	hud.show_setup(false)
 	hud.guide.visible = false

@@ -32,6 +32,7 @@ var entry_place: Label
 var entry_score: Label
 var entry_chars: Array[Label] = []
 var entry_mark: ColorRect
+var board_lbls: Array[Label] = []
 
 
 func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -111,17 +112,21 @@ func build(table: Dictionary = {}) -> void:
 		t.clip_text = false
 		ty += 92
 	var plate := ColorRect.new()
-	plate.color = Color(0, 0, 0, 0.72)
-	plate.position = Vector2(40, 770)
-	plate.size = Vector2(W - 80, 226)
+	plate.color = Color(0, 0, 0, 0.8)
+	plate.position = Vector2(40, 640)
+	plate.size = Vector2(W - 80, 356)
 	attract.add_child(plate)
-	press_lbl = _label(attract, dmd_font, 22, AMBER, Rect2(40, 812, W - 80, 44))
+	press_lbl = _label(attract, dmd_font, 22, AMBER, Rect2(40, 678, W - 80, 44))
 	press_lbl.text = "PRESS START"
-	hi_lbl = _label(attract, dmd_font, 14, Color(0.5, 1.0, 0.4), Rect2(40, 866, W - 80, 30))
-	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 900, W - 80, 26))
+	# the table's top five, right on the title screen
+	hi_lbl = _label(attract, dmd_font, 12, Color(0.5, 1.0, 0.4), Rect2(40, 734, W - 80, 24))
+	for i in range(5):
+		var row := _label(attract, dmd_font, 14, AMBER if i == 0 else Color(0.92, 0.92, 0.92), Rect2(40, 762 + i * 27, W - 80, 26))
+		board_lbls.append(row)
+	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 904, W - 80, 26))
 	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
 	hint.text = "HOLD START 3 SEC: RULES AND SCORES\nHOLD LAUNCH 3 SEC (OR M): BUTTON SETUP"
-	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 778, W - 80, 28))
+	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 648, W - 80, 28))
 
 	# button setup screen
 	setup = Control.new()
@@ -222,10 +227,12 @@ func set_picker(index: int, count: int) -> void:
 	pick_lbl.text = "< FLIPPERS CHANGE TABLE  %d/%d >" % [index + 1, count] if count > 1 else ""
 
 
-func show_attract(on: bool, hi: int = 0, last: int = -1, who := "") -> void:
+func show_attract(on: bool, board: Array = [], last: int = -1) -> void:
 	attract.visible = on
 	if on:
-		hi_lbl.text = "HIGH SCORE " + (who + " " if who != "" and who != "---" else "") + commas(hi)
+		hi_lbl.text = "HIGH SCORES" if not board.is_empty() else "NO SCORES YET"
+		for i in range(board_lbls.size()):
+			board_lbls[i].text = ("%d  %s  %s" % [i + 1, String(board[i][0]), commas(int(board[i][1])).lpad(13)]) if i < board.size() else ""
 		last_lbl.text = ("LAST GAME " + commas(last)) if last >= 0 else ""
 
 
