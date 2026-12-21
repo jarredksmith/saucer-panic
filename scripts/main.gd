@@ -19,7 +19,8 @@ const SETTINGS := "user://settings.cfg"
 const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json",
 		"res://assets/tables/oklahoma/table.json", "res://assets/tables/lastresort/table.json",
 		"res://assets/tables/deadair/table.json", "res://assets/tables/badmedicine/table.json",
-		"res://assets/tables/slingshot/table.json", "res://assets/tables/founding/table.json"]
+		"res://assets/tables/slingshot/table.json", "res://assets/tables/founding/table.json",
+		"res://assets/tables/cushions/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D
@@ -395,6 +396,8 @@ func _process(_delta: float) -> void:
 			game.entry_queue = [{"player": 0, "score": 12345600}]
 			game._next_entry()
 		var wait := 520 if args.has("play") else 20
+		if args.has("wait"):                            # --wait=FRAMES: take the picture later (or sooner)
+			wait = int(args["wait"])
 		if args.has("frames"):
 			wait = int(args["frames"])
 		if args.has("dark") and frames == wait - 40:

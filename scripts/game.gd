@@ -136,7 +136,8 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
 			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus",
 			"glitch", "growl", "powerdown", "moo", "thunder", "siren", "gusher", "gulp", "cheer", "whinny", "wind",
-			"ding", "doors", "chomp", "bubbles", "piano", "zap", "organ", "rewind", "clunk", "static", "tvoff", "glug", "rattle", "fizz", "kaching", "cluck", "clink", "thrust", "warp", "beep", "hum", "worm", "bell", "press", "paper", "eagle", "quill", "fanfare"]:
+			"ding", "doors", "chomp", "bubbles", "piano", "zap", "organ", "rewind", "clunk", "static", "tvoff", "glug", "rattle", "fizz", "kaching", "cluck", "clink", "thrust", "warp", "beep", "hum", "worm", "bell", "press", "paper", "eagle", "quill", "fanfare",
+			"zipper", "munch", "vacuum", "steps", "whoomp", "coins"]:
 		var path := "res://assets/sfx/%s.wav" % n
 		if adir != "" and ResourceLoader.exists(adir + String(swap.get(n, n)) + ".mp3"):
 			path = adir + String(swap.get(n, n)) + ".mp3"
@@ -193,6 +194,9 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 		rules.setup(self)
 	elif String(features.get("rules", "")) == "founding":
 		rules = FfRules.new()
+		rules.setup(self)
+	elif String(features.get("rules", "")) == "cushions":
+		rules = BcRules.new()
 		rules.setup(self)
 	var mv = features.get("mover", null)
 	if mv is Dictionary:
@@ -539,6 +543,8 @@ func tick(dt: float) -> void:
 					start_tap = true
 				if Input.is_action_pressed("launch") or quit_hold > 0.5:
 					start_tap = false
+				if rules and rules.has_method("blocks_start") and rules.blocks_start():
+					start_tap = false          # Start is being used for something else (a shop, say)
 				if Input.is_action_just_released("start") and start_tap:
 					start_tap = false
 					if _can_join():

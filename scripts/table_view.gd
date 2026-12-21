@@ -90,6 +90,7 @@ var da_toys: DaToys           # Dead Air's animated models
 var bm_toys: BmToys           # Bad Medicine's animated models
 var sl_toys: SlToys           # Slingshot's animated models
 var ff_toys: FfToys           # Founding Fathers' animated models
+var bc_toys: BcToys           # Between the Cushions' animated models
 var ball_k := 1.0
 var flip_len: Array[float] = []
 var weather_tint := Color(1, 1, 1)
@@ -903,6 +904,11 @@ func _saucer() -> void:
 		ff_toys = FfToys.new()
 		add_child(ff_toys)
 		ff_toys.setup(self, table)
+	elif toy_kind == "cushions":
+		saucer_home = p3(sc[0], sc[1], 0.0)
+		bc_toys = BcToys.new()
+		add_child(bc_toys)
+		bc_toys.setup(self, table)
 	elif toy_kind == "exit":
 		# a doorway standing over the scoop, with a lit sign that fails when things go wrong
 		saucer_home = p3(sc[0], sc[1] - 1.4, 0.0)
@@ -1197,6 +1203,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		sl_toys.update(delta)
 	elif toy_kind == "founding":
 		ff_toys.update(delta)
+	elif toy_kind == "cushions":
+		bc_toys.update(delta)
 	elif toy_kind == "exit":
 		var lit := 1.0 if fmod(clock * 13.0, 1.0) > 0.5 * saucer_shake else 0.0
 		toy_sign_mat.emission_energy_multiplier = (2.2 * lit) * (1.0 - saucer_sink) + 0.05

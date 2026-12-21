@@ -548,5 +548,98 @@
     ]
    }
   ]
+ },
+ "cushions": {
+  "about": "You are Pip, a mouse explorer deep inside the family couch. King Fluffington III, a purple dust bunny, has stolen the television remote.",
+  "pages": [
+   {
+    "title": "THE COUCH",
+    "items": [
+     [
+      "THE KING",
+      "Top left. Eight hits knock his crown off for 2,000,000. He comes back after 45 seconds and throws lint balls onto the table."
+     ],
+     [
+      "THE GREAT ZIPPER",
+      "Centre hole. Four shots open it and start UNDER THE UPHOLSTERY, a three-ball multiball where the zipper is the jackpot."
+     ],
+     [
+      "SOCK MONSTER",
+      "Beside the zipper. It chews the ball and spits it out somewhere. Feed it three for 750,000."
+     ],
+     [
+      "MEASURING TAPE",
+      "Left ramp. Any ramp adds 2 inches, a second ramp within 10 seconds adds 4. Twelve inches starts GOING THE DISTANCE: 30 seconds of big ramps."
+     ]
+    ]
+   },
+   {
+    "title": "MISSIONS",
+    "items": [
+     [
+      "STARTING ONE",
+      "Hit the pocket lane target on the right. Each mission pays 1,000,000."
+     ],
+     [
+      "PRETZEL HEIST",
+      "Pocket lane three times."
+     ],
+     [
+      "TEDDY BEAR",
+      "Button ramp twice, then the zipper."
+     ],
+     [
+      "LEFT SOCK",
+      "Tape ramp, then the Sock Monster."
+     ],
+     [
+      "JURASSIC POCKET",
+      "Any three ramps."
+     ],
+     [
+      "THE FORTUNE",
+      "Six loose change targets, then the zipper."
+     ],
+     [
+      "BUTTON HILL",
+      "Fifteen button bumper hits, then the King."
+     ]
+    ]
+   },
+   {
+    "title": "MORE COUCH",
+    "items": [
+     [
+      "BUTTON WHIRLPOOL",
+      "Right ramp. The ball drops into one of four holes: secret passage, mystery treasure, multiball lock or jackpot accelerator."
+     ],
+     [
+      "SITTING DOWN",
+      "Now and then somebody sits. For 15 seconds the buttons sink and the zipper and tape ramp close. Keep a ball alive for 1,000,000."
+     ],
+     [
+      "LOOSE CHANGE",
+      "Three targets on the right. Each hit is a coin for the general store."
+     ]
+    ]
+   },
+   {
+    "title": "STORE AND FINALE",
+    "items": [
+     [
+      "GENERAL STORE",
+      "Loose change targets on the right pay coins. With enough coins the zipper opens the store: flippers choose, Start or Launch buys, both flippers leaves."
+     ],
+     [
+      "THE SHELF",
+      "Grappling hook 5: one outlane rescue. Rubber band 6: bigger jackpots. Bottle cap 3: ball save. Flashlight 3: shows the whirlpool hole. Gum 5: holds a ball. Matchbox car 4: double ramps."
+     ],
+     [
+      "THE VACUUM",
+      "After six missions, hit the remote. Five balls. Rescue all four: Sock Monster, pocket lane, tape ramp, zipper. Finish the coin targets, then hit the remote's power button for 50,000,000."
+     ]
+    ]
+   }
+  ]
  }
 }

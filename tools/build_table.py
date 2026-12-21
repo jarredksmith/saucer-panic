@@ -1041,6 +1041,117 @@ def founding():
     return t, out
 
 
+def cushions():
+    """BETWEEN THE CUSHIONS: the inside of a couch. King Fluffington III and the stolen remote are
+    walled off across the top left; the zipper pull and the sock monster share a roofed pocket in
+    the centre; three button bumpers sit left of it; the measuring-tape ramp runs up the far left
+    edge; the right ramp climbs into the button whirlpool, top right; the pocket lane and the
+    loose-change bank are on the right."""
+    t = Table("cushions")
+    t.shell()
+    # the left edge is the mouth of the tape ramp; a guide wall divides it from the buttons
+    t.poly([(-8.3, 19.4), (-8.3, 10.4), (-8.0, 9.9)])
+    t.post((-8.3, 19.4), 0.22)
+    t.seg((LW, 10.7), (-8.3, 10.4))
+    # the King's lair: his two targets, the remote, and a wall up to the arch
+    # (the King's two targets face the passage left of the pocket; the remote, with its power
+    # button at the far end, faces the passage right of it)
+    t.seg((-8.0, 9.9), (-4.5, 8.7), k="stand_king0", h=1.0, e=0.6)
+    t.seg((-4.5, 8.7), (-1.0, 7.5), k="stand_king1", h=1.0, e=0.6)
+    t.seg((-1.0, 7.5), (1.4, 6.9))
+    t.seg((1.4, 6.9), (2.4, 0.3))
+    t.seg((1.4, 6.9), (6.0, 7.8), k="stand_remote", h=0.9, e=0.6)
+    for p in ((-8.0, 9.9), (-1.0, 7.5), (1.4, 6.9)):          # no post on the remote's low end: a ball rolling off its back must not perch
+        t.post(p, 0.2)
+    # three sewing-button bumpers
+    t.pop_bumpers([(-6.6, 12.0), (-5.0, 14.4), (-6.8, 16.6)])
+    # the pocket: zipper pull on the left, sock monster on the right, one pointed roof over both
+    t.poly([(-1.95, 16.6), (-1.95, 13.8), (0.45, 12.2), (2.85, 13.8), (2.85, 16.6)])
+    t.poly([(-1.95, 16.6), (-1.75, 16.6), (-1.75, 14.9), (-0.05, 14.9), (-0.05, 16.6), (0.95, 16.6),
+            (0.95, 14.9), (2.65, 14.9), (2.65, 16.6), (2.85, 16.6)])
+    for x in (-1.85, -0.05, 0.95, 2.75):
+        t.post((x, 16.6), 0.15)
+    t.post((0.45, 12.2), 0.18)
+    t.sensor("zip", (-0.9, 15.75), 0.55)
+    t.sensor("sock", (1.8, 15.75), 0.55)
+    t.holes.append(((-0.9, 15.75), (255, 220, 120)))
+    t.holes.append(((1.8, 15.75), (255, 90, 80)))
+    t.dark.append(([(-1.95, 16.6), (-1.95, 13.8), (0.45, 12.2), (2.85, 13.8), (2.85, 16.6)], (12, 30, 34, 235)))
+    # when somebody sits down the zipper seam and the tape ramp close (rules switch these on)
+    t.seg((-1.75, 16.6), (-0.05, 16.6), k="press_zip", vis=0)
+    t.seg((LW, 19.7), (-8.3, 19.4), k="press_tape", vis=0)
+    # the measuring-tape ramp: up the left edge, round the top and back down to the left inlane
+    tape = [(-9.15, 18.8, 0.0), (-9.2, 16.4, 1.4), (-9.3, 13.4, 2.4), (-9.1, 11.2, 2.9), (-8.4, 10.1, 3.0),
+            (-7.6, 11.0, 3.0), (-7.5, 14.0, 2.8), (-7.5, 21.0, 2.3), (-7.6, 26.0, 1.5), (-7.75, 28.2, 0.6), (-7.75, 29.3, 0.0)]
+    t.ramps.append({"id": "l", "zone": [-9.95, 17.0, -8.4, 19.4], "path": [list(q) for q in tape]})
+    # the right ramp climbs into the button whirlpool
+    whirl = (6.4, 4.9)
+    up = [(5.5, 17.8, 0.0), (5.5, 15.4, 1.5), (5.6, 12.8, 2.6), (6.3, 10.6, 3.2), (7.6, 9.2, 3.4), (8.2, 7.4, 3.4),
+          (7.8, 5.4, 3.3), (whirl[0], whirl[1], 3.2)]
+    t.ramp_lane(lambda x: mx(x) + 1.5, "r", path=up, col=(0.2, 0.85, 0.8))   # one lane right of the usual place: the gap is the remote's passage
+    # the pocket lane on the right edge, closed at the top by the pockets themselves
+    t.seg((7.0, 17.5), (7.0, 11.9))
+    t.post((7.0, 17.5), 0.22)
+    t.seg((7.0, 11.9), (RW, 10.9), k="stand_pocket", h=1.0, e=0.5)
+    t.post((7.0, 11.9), 0.2)
+    # loose change: three coin targets
+    a, b = (6.9, 18.9), (6.0, 21.9)
+    for i in range(3):
+        q = [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+        t.seg(q[0], q[1], k="stand_c%d" % i, h=0.9, e=0.6)
+        mid = ((q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2)
+        t.insert("coin%d" % i, (mid[0] - 0.85, mid[1] + 0.2), 0.3, (1.0, 0.85, 0.25))
+    t.post(b, 0.18)
+    gold, teal, red = (1.0, 0.8, 0.2), (0.2, 0.85, 0.8), (1.0, 0.3, 0.25)
+    t.insert("king", (-2.9, 19.4), 0.7, (0.75, 0.45, 1.0), shape="arrow")
+    t.insert("remote", (3.6, 19.3), 0.7, (1.0, 0.25, 0.2), shape="arrow")
+    t.insert("zip", (-0.9, 18.5), 0.75, gold, shape="arrow")
+    t.insert("sock", (1.8, 18.5), 0.75, red, shape="arrow")
+    for i in range(4):
+        t.insert("z%d" % i, (-2.1 + i * 0.8, 20.35), 0.27, gold)
+    for i in range(3):
+        t.insert("s%d" % i, (1.0 + i * 0.8, 20.0), 0.27, red)
+    for i, lab in enumerate(("TUN", "?", "LOCK", "JP")):
+        t.insert("wp%d" % i, (2.4 + i * 0.95, 22.6), 0.4, (1.0, 0.6, 0.15), lab)
+    for i in range(6):
+        t.insert("m%d" % i, (C + (i - 2.5) * 1.45, 23.6 + 0.3 * abs(i - 2.5)), 0.55, (1.0, 0.92, 0.6), str(i + 1))
+    t.lower_playfield("COUCH", letter_col=(1.0, 0.75, 0.25), extra_pos=(C, 32.0))
+    t.captions = [
+        ("TAPE", (-8.6, 21.0), 13, (255, 235, 120)), ("KING", (-2.9, 20.6), 12, (225, 190, 255)),
+        ("REMOTE", (3.6, 20.5), 11, (255, 190, 180)),
+        ("ZIPPER", (-0.9, 17.4), 13, (255, 235, 170)), ("SOCK", (1.8, 17.4), 13, (255, 190, 180)),
+        ("BUTTON", (5.5, 21.3), 13, (170, 245, 240)), ("POCKETS", (7.6, 21.0), 11, (255, 235, 200)),
+        ("WHIRLPOOL", (3.8, 23.5), 10, (255, 205, 140)), ("MISSIONS", (C, 25.1), 11, (255, 235, 200)),
+    ]
+    base = "res://assets/tables/cushions/"
+    t.extra = {
+        "title": ["BETWEEN THE", "CUSHIONS"], "name": "BETWEEN THE CUSHIONS",
+        "scoop": [-0.9, 15.75], "scoop_eject": [-0.9, 17.6],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "cushions",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.86, 0.3], "title_outline": [0.15, 0.25, 0.5],
+            "rubber": [0.95, 0.45, 0.1], "trim": [0.95, 0.8, 0.45], "apron_color": [0.1, 0.18, 0.36],
+            "bumper_glow": [1.0, 0.8, 0.35], "beam": [1.0, 0.9, 0.6],
+        },
+        "text": {"intro": ["BETWEEN THE CUSHIONS", "EVERY COUCH HAS ITS SECRETS"], "letters_done": ["COUCH SPELLED", "EXTRA BALL"],
+                 "letters_again": "COUCH SPELLED", "multiball": ["UNDER THE UPHOLSTERY", "MULTIBALL"]},
+        "features": {"rules": "cushions"},
+        "bc": {"king": [-2.8, 5.9], "remote": [3.5, 7.2], "zip_top": [-0.9, 7.6], "zip_end": [-0.9, 14.2], "sock": [1.8, 14.3],
+               "whirl": [whirl[0], whirl[1]], "pip": [-4.2, 26.4], "pocket": [7.8, 13.2], "nozzle": [C, 9.0], "suction": [C, 20.5],
+               "lint": [[-2.6, 22.0], [1.6, 24.6], [-5.0, 21.2], [3.6, 25.4]], "tape": [list(q) for q in tape[:6]]},
+        "sfx": {},
+        "voice": {"butt": "v_butt", "king": "v_king", "ouch": "v_ouch", "crown": "v_crown", "vacuum": "v_vacuum",
+                  "store": "v_store", "start": "v_start", "bald": "v_bald"},
+    }
+    d = A("tables", "cushions")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (20, 36, 70, 230), "chevron": (255, 170, 60, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -1360,7 +1471,7 @@ def synth_sfx():
     save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine, "slingshot": slingshot, "founding": founding}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine, "slingshot": slingshot, "founding": founding, "cushions": cushions}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)

@@ -361,6 +361,45 @@ Not in the rule sheet, so chosen here: a miss in Stop the Presses! costs 4 secon
 First Edition at the same scores; and the bumpers, slingshots, INK lanes, orbits, PRESS lanes
 and end-of-ball bonus score as they do on the other tables.
 
+## Rules: Between the Cushions
+
+Table nine. You are Pip, a mouse explorer inside the family couch. King Fluffington III, a purple
+dust bunny, has stolen the television remote. Built from the designer's brief; the brief gives the
+toys, missions, store items and finale but no numbers, so every figure below is this build's
+choice and is a constant at the top of `scripts/rules_cushions.gd`.
+
+- **King Fluffington III** (top left, two targets): each hit costs him stuffing. Eight hits knock
+  his crown off for 2,000,000; he is back after 45 seconds. He throws a lint ball onto the table
+  now and then (25,000 to clear it). His eyes follow the ball.
+- **The Great Zipper** (centre hole): four shots open it over the town underneath and start
+  **Under the Upholstery Multiball**: three balls plus any held by chewing gum or the lock; the
+  zipper is the jackpot (500,000, more with the rubber band and the jackpot accelerator).
+- **The Sock Monster** (hole beside the zipper): chews the ball and spits it out of one of three
+  places. Feed it three for 750,000 and a smaller sock monster.
+- **The Measuring Tape Ramp** (left): any ramp adds 2 inches; a second ramp within 10 seconds adds
+  4. Twelve inches starts **Going the Distance**, 30 seconds of ramps from 250,000 rising by 50,000.
+- **The Button Whirlpool** (right ramp): the ball drops into one of four holes: secret underground
+  passage (100,000 and out through the zipper), mystery treasure (5 coins, 250,000, a ball save or
+  4 inches of tape), multiball lock (holds the ball, up to two) or jackpot accelerator (+250,000 to
+  the jackpot). The hole is chosen by a cycle you cannot see unless you own the flashlight.
+- **Loose Change and the General Store**: three targets on the right pay a coin each. With enough
+  coins for something, the zipper opens the store. Flippers choose, Start or Launch buys, both
+  flippers (or 14 seconds) leaves. Paper clip grappling hook 5 (one outlane rescue), rubber band 6
+  (jackpot multiplier up), bottle cap shield 3 (ball save 20 seconds), flashlight 3 (shows the
+  whirlpool hole), chewing gum 5 (holds a ball for multiball), matchbox car 4 (ramps score double).
+- **Somebody's Sitting Down**: at random, every two to three and a half minutes. After a warning
+  the couch squeezes for 15 seconds: the button bumpers sink, the zipper and tape ramp close and
+  coins fall out of pockets. Keep a ball alive to the end for 1,000,000.
+- **Missions** (start one at the pocket lane target, 1,000,000 each): The Great Pretzel Heist
+  (pocket lane three times), Operation Teddy Bear (button ramp twice, then the zipper), The
+  Missing Left Sock (tape ramp, then the Sock Monster), Jurassic Pocket (three ramps), The Fortune
+  Beneath (six loose change hits, then the zipper), Battle of Button Hill (fifteen button hits,
+  then the King).
+- **The Vacuum Cleaner**: after six missions, hit the remote. Five balls and the vacuum pulls at
+  them. Rescue everyone (Sock Monster, pocket lane, tape ramp, zipper), secure the treasure
+  (finish the loose change targets), then hit the remote's power button for 50,000,000. The King
+  goes bald. Drain down to one ball first and the remote lights again for another try.
+
 ## Rules guide, high scores and stats
 
 On the title screen a tap of **Start** begins a game, and holding Start by itself for 3 seconds

@@ -80,10 +80,20 @@ static void with_commas(long long v, char *out) {
 
 static void draw_art(int table) {
     if (table < 0 || table >= TABLE_COUNT) table = 0;
+    // Each picture is one byte a pixel with its own 256-colour palette; a strip at a time is
+    // turned into the panel's 16-bit colour here.
+    static uint8_t strip[ART_W * 16 * 2];
     const uint8_t *art = ART[table];
+    const uint8_t *pal = PAL[table];
     for (int y = 0; y < ART_H; y += 16) {          // in strips, so the hardware side needs no big buffer
         int h = ART_H - y < 16 ? ART_H - y : 16;
-        lcd_blit(0, y, ART_W, h, art + (size_t)y * ART_W * 2);
+        const uint8_t *src = art + (size_t)y * ART_W;
+        for (int i = 0; i < ART_W * h; i++) {
+            uint8_t c = pgm_read_byte(src + i);
+            strip[i * 2] = pgm_read_byte(pal + c * 2);
+            strip[i * 2 + 1] = pgm_read_byte(pal + c * 2 + 1);
+        }
+        lcd_blit(0, y, ART_W, h, strip);
     }
 }
 

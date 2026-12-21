@@ -19,6 +19,7 @@ TABLES = [
     (A("tables", "badmedicine", "table.json"), A("tables", "badmedicine", "backglass.jpg"), 380, (255, 190, 60)),
     (A("tables", "slingshot", "table.json"), A("tables", "slingshot", "backglass.jpg"), 330, (255, 150, 50)),
     (A("tables", "founding", "table.json"), A("tables", "founding", "backglass.jpg"), 300, (255, 200, 110)),
+    (A("tables", "cushions", "table.json"), A("tables", "cushions", "backglass.jpg"), 150, (255, 200, 80)),
 ]
 
 
@@ -28,6 +29,20 @@ def rgb565(im):
         v = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
         out += bytes((v >> 8, v & 255))          # high byte first, the order the panel wants
     return bytes(out)
+
+
+def paletted(im):
+    """One byte a pixel and a 256-colour palette of its own: half the size of 16-bit colour, so
+    the display's memory holds twice as many tables. Returns (palette as RGB565 bytes, indices)."""
+    q = im.convert("RGB").quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    pal = q.getpalette()[:768]
+    pal += [0] * (768 - len(pal))
+    out = bytearray()
+    for i in range(256):
+        r, g, b = pal[i * 3:i * 3 + 3]
+        v = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+        out += bytes((v >> 8, v & 255))
+    return bytes(out), q.tobytes(), q
 
 
 def c_array(name, data, typ="uint8_t"):
@@ -80,13 +95,16 @@ def main():
     for i, (tj, glass, top, lamp) in enumerate(TABLES):
         table = json.load(open(tj))
         im = picture(table, glass, top)
-        im.save(os.path.join(ROOT, "tools", "out", "backbox_art_%d.png" % i))
-        parts.append(c_array("ART_%d" % i, rgb565(im)))
+        pal, idx, shown = paletted(im)
+        shown.convert("RGB").save(os.path.join(ROOT, "tools", "out", "backbox_art_%d.png" % i))
+        parts.append(c_array("PAL_%d" % i, pal))
+        parts.append(c_array("ART_%d" % i, idx))
         names.append(table.get("name", "TABLE %d" % (i + 1)))
         lamps.append(lamp)
     parts.append(c_array("FONT8", glyphs()))
     parts.append("#define TABLE_COUNT %d\n" % len(TABLES))
     parts.append("static const uint8_t *const ART[] = {%s};\n" % ", ".join("ART_%d" % i for i in range(len(TABLES))))
+    parts.append("static const uint8_t *const PAL[] = {%s};\n" % ", ".join("PAL_%d" % i for i in range(len(TABLES))))
     parts.append("static const char *const TABLE_NAME[] = {%s};\n" % ", ".join('"%s"' % n for n in names))
     parts.append("static const uint8_t LAMP[][3] = {%s};\n" % ", ".join("{%d,%d,%d}" % l for l in lamps))
     open(OUT, "w").write("".join(parts))

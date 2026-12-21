@@ -57,6 +57,7 @@ var base_r := 0.53
 var wells: Array = []        # gravity wells: [x, y, radius, pull]. The pull fades to nothing at the radius.
 var drag := 0.0             # extra air resistance above drag_y (thick atmospheres)
 var drag_y := 19.0
+var bumpers_on := true      # false lets balls roll over the bumpers (they have sunk into the cushion)
 var ball_time := 1.0        # below 1 slows the balls but not the flippers (time dilation)
 var drain_y := 39.3
 var lane_x := 8.6
@@ -398,6 +399,8 @@ func _step_ball(b: Ball, h: float) -> void:
 				events.append(["knock", "", -vn, b])
 
 	for i in grid_c[cell]:
+		if c_bump[i] >= 0 and not bumpers_on:
+			continue
 		var dx := px - c_x[i]
 		var dy := py - c_y[i]
 		var rr := R + c_r[i]
