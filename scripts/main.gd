@@ -11,6 +11,7 @@ extends Node2D
 ##   --table=N           start on table N        --view=N     camera view 0, 1 or 2
 ##   --sim=SECONDS       headless self-play test --shots      list what each flipper can reach
 ##   --shot=FILE         save a screenshot and quit (add --play for a game in progress)
+##   --loading           with --shot: capture the loading picture instead
 
 const VW := 600
 const VH := 1024
@@ -129,7 +130,24 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
-	load_table(table_index)
+	# A loading picture goes up first, so the screen is never blank while the table is built.
+	var quiet := args.has("shot") or args.has("sim") or args.has("shots") or args.has("bench") or args.has("parts")
+	if not quiet or args.has("loading"):
+		var card := Sprite2D.new()
+		card.texture = load("res://assets/art/loading.png")
+		screen.add_child(card)
+		for i in range(3):
+			await get_tree().process_frame
+		if args.has("loading") and args.has("shot"):
+			get_viewport().get_texture().get_image().save_png(args["shot"])
+			get_tree().quit()
+			return
+		load_table(table_index)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		card.queue_free()
+	else:
+		load_table(table_index)
 
 	if args.has("shots"):
 		_shot_map()
@@ -327,12 +345,14 @@ func _layout() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if args.has("sim") or args.has("shots") or switching:
+	if args.has("sim") or args.has("shots") or switching or game == null:
 		return
 	game.tick(delta)
 
 
 func _process(_delta: float) -> void:
+	if game == null:          # still on the loading picture
+		return
 	frames += 1
 	if args.has("bench"):
 		_bench(_delta)
@@ -367,7 +387,7 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
+	if not event.pressed or event.echo or game == null:
 		return
 	if event.physical_keycode == KEY_R and game.state != Game.SETUP:
 		var order := [0, 90, 270]

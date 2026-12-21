@@ -1,0 +1,58 @@
+# Boot screen for the pinball cabinet: one picture and a loading bar that fills as the Pi starts.
+# ROT is the same turn the game uses (0, 90 or 270); pi/bootscreen.sh fills it in.
+ROT = @ROT@;
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+pic = Sprite(Image("splash.png").Scale(sw, sh));
+pic.SetX(0);
+pic.SetY(0);
+pic.SetZ(0);
+
+# the bar's box on the 600x1024 portrait picture, as fractions (tools/build_boot_art.py draws it there)
+u0 = 90 / 600;  u1 = 510 / 600;
+v0 = 912 / 1024; v1 = 932 / 1024;
+fill = Image("fill.png");
+bar = Sprite();
+bar.SetZ(1);
+shown = 0;
+
+fun draw_bar(p) {
+    if (p < 0.01) p = 0.01;
+    if (p > 1) p = 1;
+    if (ROT == 90) {                       # portrait left-to-right runs down the screen
+        w = Math.Int((v1 - v0) * sw);
+        h = Math.Int((u1 - u0) * sh * p);
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
+        bar.SetImage(fill.Scale(w, h));
+        bar.SetX(Math.Int((1 - v1) * sw));
+        bar.SetY(Math.Int(u0 * sh));
+    } else if (ROT == 270) {               # and up the screen
+        w = Math.Int((v1 - v0) * sw);
+        h = Math.Int((u1 - u0) * sh * p);
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
+        bar.SetImage(fill.Scale(w, h));
+        bar.SetX(Math.Int(v0 * sw));
+        bar.SetY(Math.Int((1 - u0) * sh) - h);
+    } else {
+        w = Math.Int((u1 - u0) * sw * p);
+        h = Math.Int((v1 - v0) * sh);
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
+        bar.SetImage(fill.Scale(w, h));
+        bar.SetX(Math.Int(u0 * sw));
+        bar.SetY(Math.Int(v0 * sh));
+    }
+}
+
+fun progress_callback(duration, progress) {
+    if (progress > shown) {
+        shown = progress;
+        draw_bar(shown);
+    }
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);

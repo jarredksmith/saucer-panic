@@ -360,6 +360,29 @@ Not in the rule sheet, so chosen here: a miss in Stop the Presses! costs 4 secon
 First Edition at the same scores; and the bumpers, slingshots, INK lanes, orbits, PRESS lanes
 and end-of-ball bonus score as they do on the other tables.
 
+## Boot straight into the game
+
+By default the Pi shows its own start-up screens and the desktop before the game appears. To
+replace all of that with a loading picture and bar, run once on the Pi:
+
+```
+bash ~/saucer-panic/pi/bootscreen.sh
+```
+
+then `sudo reboot`. It hides the rainbow square and boot text, shows `pi/boot/splash_90.png`
+with a bar that fills as the Pi starts, and runs the game on its own (inside `cage`) instead of
+on the desktop. The game then shows the same picture while it builds the table.
+
+- If the picture is upside down, run it again with `270` on the end (or `0` for a screen that
+  is not turned).
+- Add `--hide-bootloader` after the rotation to also hide the Pi's first diagnostics screen.
+  This changes a bootloader setting, and it also hides the on-screen error if the SD card
+  ever fails to boot.
+- Undo everything with `bash ~/saucer-panic/pi/bootscreen_undo.sh`.
+- Your own art: save a 600x1024 portrait image as `pi/boot/custom.png`, run
+  `python3 tools/build_boot_art.py` and `tools/build_pack.sh` on a desktop, then run
+  `pi/bootscreen.sh` again on the Pi.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the
