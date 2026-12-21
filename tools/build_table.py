@@ -817,6 +817,137 @@ def badmedicine():
     return t, out
 
 
+def slingshot():
+    """SLINGSHOT. The solar system as one journey. The middle of the table is an open gravity well
+    with a planet floating over it; there are no inner orbit walls, so a ball sent up either side
+    rides the outer arch right round the top. Hyperdrive ramp on the left (it ends in the well),
+    Gravity Assist ramp on the right (it wraps the planet), an upper flipper on the right, a bank
+    of four drop targets tucked into the upper left corner, bumpers upper right, and wormholes in
+    the two side channels."""
+    t = Table("slingshot")
+    t.shell()
+    t.top_lanes("SUN", col=(1.0, 0.8, 0.2))
+    W, RR = (C, 13.6), 4.3
+    arc = lambda r, a0, a1, n: [(W[0] + r * math.cos(math.radians(a)), W[1] - r * math.sin(math.radians(a)))
+                                for a in np.linspace(a0, a1, n)]
+    left, right = arc(RR, 120, 200, 11), arc(RR, 60, -20, 11)
+    for rail in (left, right):
+        t.poly(rail, h=0.8)
+        t.post(rail[0], 0.2)
+        t.post(rail[-1], 0.2)
+    t.pop_bumpers([(-3.4, 7.7), (2.0, 7.7), (5.7, 8.9)])            # two flank the way into the well from the lanes
+    # four drop targets hugging the upper left of the arch: the left orbit and the upper flipper hit them
+    bank = [(9.55 * math.cos(math.radians(a)), 10 - 9.55 * math.sin(math.radians(a))) for a in np.linspace(172, 153, 5)]
+    for i in range(4):
+        t.seg(bank[i], bank[i + 1], k="drop%d" % i, h=1.1, e=0.35)
+    t.post(bank[0], 0.18)
+    t.post(bank[-1], 0.18)
+    # the two ramp lanes
+    for x0, x1 in ((-8.6, -6.4), (4.5, 6.7)):
+        for x in (x0, x1):
+            t.seg((x, 16.5), (x, 19.5))
+            if x in (-8.6, 6.7):                             # no post where a target bank meets the wall: a ball would perch on it
+                t.post((x, 16.5), 0.18)
+            t.post((x, 19.5), 0.2)
+    hyper = [(-7.5, 19.0, 0.0), (-7.5, 16.6, 1.4), (-7.6, 13.5, 2.6), (-6.9, 10.8, 3.0), (-5.0, 9.0, 3.0),
+             (-2.9, 9.2, 2.4), (-1.9, 10.7, 1.2), (-2.5, 12.3, 0.3)]
+    assist = [(5.6, 19.0, 0.0), (5.6, 16.6, 1.4), (5.5, 13.6, 2.6), (3.9, 9.9, 3.2), (-0.7, 8.2, 3.4), (-5.3, 9.9, 3.2),
+              (-7.2, 13.6, 3.0), (-8.6, 17.0, 2.8), (-9.3, 22.0, 2.4), (-8.9, 26.0, 1.6), (-7.75, 28.2, 0.6), (-7.75, 29.3, 0.0)]
+    t.ramps.append({"id": "l", "zone": [-8.6, 16.9, -6.4, 19.3], "path": [list(q) for q in hyper]})
+    t.ramps.append({"id": "r", "zone": [4.5, 16.9, 6.7, 19.3], "path": [list(q) for q in assist]})
+    t.insert("ramp_l", (-7.5, 21.1), 0.75, (1.0, 0.55, 0.1), shape="arrow")
+    t.insert("ramp_r", (5.6, 21.1), 0.75, (0.6, 0.85, 1.0), shape="arrow")
+    # satellites (left) and spare parts (right): standup banks closing the gaps beside the well
+    for key, a, b in (("abc", left[-1], (-6.4, 16.5)), ("def", right[-1], (4.5, 16.5))):
+        for i, ch in enumerate(key):
+            p = [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) for f in (i / 3.0, (i + 1) / 3.0)]
+            t.seg(p[0], p[1], k="stand_" + ch, h=0.9, e=0.6)
+            mid = ((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2)
+            sgn = 1 if key == "abc" else -1
+            t.insert("st_" + ch, (mid[0] + 0.55 * sgn, mid[1] + 0.95), 0.3,
+                     (0.6, 0.85, 1.0) if key == "abc" else (1.0, 0.8, 0.2))
+    # upper flipper on the right: it fires across the top of the well at the drop targets
+    t.more_flippers.append({"side": "r", "pivot": [7.9, 13.6], "len": 2.4, "rest": 30.0, "up": -28.0, "r0": 0.4, "r1": 0.27})
+    t.post((7.9, 13.6), 0.2)
+    # asteroids: only solid in the Asteroid Belt (the rules switch them on)
+    rocks = [(-4.6, 21.9), (-2.6, 20.6), (-0.7, 22.0), (1.2, 20.6), (3.2, 21.9)]
+    for i, (rx, ry) in enumerate(rocks):
+        q = 0.62
+        t.poly([(rx - q, ry), (rx, ry - q), (rx + q, ry), (rx, ry + q), (rx - q, ry)], k="rock%d" % i, h=0.8, e=0.55, vis=0)
+    # wormholes: in up one side channel, out high on the other side
+    t.sensor("worm_l", (-9.3, 17.8), 0.6)
+    t.sensor("worm_r", (7.65, 17.8), 0.6)
+    t.sensor("well", W, 3.3)
+
+    def well(d, ov):
+        cx, cy = px(W)
+        for rr_, col, wd in ((4.15, (10, 12, 34, 235), 0), (3.7, (250, 200, 90, 255), 3), (2.9, (255, 120, 60, 230), 3),
+                             (2.1, (250, 200, 90, 220), 2), (1.3, (150, 200, 255, 200), 2)):
+            r = rr_ * PPU
+            if wd == 0:
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+            else:
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=wd)
+        for i in range(48):
+            a = math.radians(i * 7.5)
+            r0, r1 = 3.72 * PPU, (3.95 if i % 4 == 0 else 3.84) * PPU
+            d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r1, cy + math.sin(a) * r1)],
+                   fill=(250, 235, 190, 255), width=3)
+
+    t.decals.append(well)
+    for i in range(16):
+        a = math.radians(i * 22.5)
+        t.insert("w%d" % i, (W[0] + 3.3 * math.cos(a), W[1] - 3.3 * math.sin(a)), 0.27,
+                 (1.0, 0.8, 0.2) if i % 2 == 0 else (1.0, 0.3, 0.2))
+    t.insert("well", (C, 19.4), 0.8, (0.6, 0.85, 1.0), shape="arrow")
+    worlds = ["EARTH", "MOON", "MERC", "VENUS", "MARS", "BELT", "JUP", "SAT", "URA", "NEP", "PLUTO", "DEEP"]
+    cols = [(0.3, 0.6, 1.0), (0.85, 0.85, 0.85), (0.9, 0.7, 0.5), (1.0, 0.8, 0.3), (1.0, 0.4, 0.2), (0.7, 0.6, 0.5),
+            (1.0, 0.6, 0.3), (1.0, 0.85, 0.5), (0.5, 0.95, 0.95), (0.3, 0.5, 1.0), (0.9, 0.85, 0.8), (0.8, 0.5, 1.0)]
+    for i in range(12):
+        t.insert("pl%d" % i, (C + (i - 5.5) * 1.12, 25.0 - 0.5 * math.sin(math.pi * i / 11.0)), 0.44, cols[i], worlds[i])
+    for i in range(5):
+        t.insert("fuel%d" % i, (-6.0 + i * 0.85, 23.2), 0.3, (1.0, 0.55, 0.1))
+    for i in range(4):
+        t.insert("vel%d" % i, (2.05 + i * 0.85, 23.2), 0.3, (0.6, 0.85, 1.0))
+    t.insert("sat", (C, 23.6), 0.42, (1.0, 0.8, 0.2), "SAT")
+    t.lower_playfield("ORBIT", letter_col=(1.0, 0.6, 0.15), extra_pos=(C, 32.0))
+    t.captions = [
+        ("HYPERDRIVE", (-7.5, 22.3), 13, (255, 200, 130)), ("GRAVITY ASSIST", (5.6, 22.3), 11, (190, 225, 255)),
+        ("GRAVITY WELL", (C, 18.3), 14, (190, 225, 255)), ("FUEL", (-4.3, 22.5), 11, (255, 200, 130)),
+        ("VELOCITY", (3.3, 22.5), 11, (190, 225, 255)), ("WORMHOLE", (-9.2, 21.0), 9, (220, 170, 255)),
+        ("WORMHOLE", (7.7, 21.0), 9, (220, 170, 255)),
+    ]
+    base = "res://assets/tables/slingshot/"
+    t.extra = {
+        "title": ["SLINGSHOT"], "name": "SLINGSHOT",
+        "scoop": [W[0], W[1]], "scoop_eject": [W[0], 18.6],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "slingshot",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.94, 0.78], "title_outline": [0.9, 0.35, 0.05],
+            "rubber": [0.85, 0.2, 0.1], "trim": [0.9, 0.9, 0.95], "apron_color": [0.04, 0.06, 0.16],
+            "bumper_glow": [1.0, 0.7, 0.3], "beam": [0.6, 0.85, 1.0],
+        },
+        "text": {"intro": ["SLINGSHOT", "NINE WORLDS  ONE BALL  NO BRAKES"], "letters_done": ["ORBIT SPELLED", "EXTRA BALL"],
+                 "letters_again": "ORBIT SPELLED", "multiball": ["MULTIBALL", "ALL SHOTS SCORE JACKPOTS"]},
+        "features": {"rules": "slingshot"},
+        "sl": {"well": [W[0], W[1]], "rocks": [list(r) for r in rocks], "hyper_end": [hyper[-1][0], hyper[-1][1]],
+               "worm_out_l": [-9.3, 15.4], "worm_out_r": [7.55, 11.0], "orrery": [-6.3, 8.2]},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_off", "multiball": "v_multi", "orbit": "v_orbit",
+                  "window": "v_window", "transfer": "v_transfer", "decay": "v_decay", "flare": "v_flare", "alone": "v_alone",
+                  "p1": "v_p1", "p2": "v_p2", "p3": "v_p3", "p4": "v_p4", "p5": "v_p5", "p6": "v_p6", "p7": "v_p7",
+                  "p8": "v_p8", "p9": "v_p9", "p10": "v_p10", "resume": "v_resume"},
+    }
+    d = A("tables", "slingshot")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (8, 12, 40, 230), "chevron": (255, 170, 60, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -1136,7 +1267,7 @@ def synth_sfx():
     save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine, "slingshot": slingshot}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)

@@ -54,6 +54,10 @@ var R := 0.53
 var gravity := 44.0
 var gx := 0.0               # sideways pull, for tables that tip the room (Bad Medicine)
 var base_r := 0.53
+var wells: Array = []        # gravity wells: [x, y, radius, pull]. The pull fades to nothing at the radius.
+var drag := 0.0             # extra air resistance above drag_y (thick atmospheres)
+var drag_y := 19.0
+var ball_time := 1.0        # below 1 slows the balls but not the flippers (time dilation)
 var drain_y := 39.3
 var lane_x := 8.6
 
@@ -121,7 +125,7 @@ func setup(t: Dictionary) -> void:
 		var ty := 0
 		if k.begins_with("sling"):
 			ty = 1
-		elif k.begins_with("drop") or k.begins_with("stand"):
+		elif k.begins_with("drop") or k.begins_with("stand") or k.begins_with("rock"):
 			ty = 2
 		s_type.append(ty)
 	for c in t["circles"]:
@@ -276,9 +280,9 @@ func step(dt: float) -> void:
 		_step_flippers(h)
 		for b in balls:
 			if b.state == FREE:
-				_step_ball(b, h)
+				_step_ball(b, h * ball_time)
 			elif b.state == ON_RAMP:
-				_step_ramp(b, h)
+				_step_ramp(b, h * ball_time)
 		if balls.size() > 1:
 			_ball_vs_ball()
 		_sensors()
@@ -330,7 +334,15 @@ func _step_flippers(h: float) -> void:
 func _step_ball(b: Ball, h: float) -> void:
 	var vx := b.vel.x + gx * h
 	var vy := b.vel.y + gravity * h
-	var damp := 1.0 - 0.05 * h
+	for w in wells:
+		var wx: float = w[0] - b.pos.x
+		var wy: float = w[1] - b.pos.y
+		var wd := sqrt(wx * wx + wy * wy)
+		if wd < w[2] and wd > 0.05:
+			var pull: float = w[3] * (1.0 - wd / w[2]) * h / wd
+			vx += wx * pull
+			vy += wy * pull
+	var damp := 1.0 - (0.05 + (drag if b.pos.y < drag_y else 0.0)) * h
 	vx *= damp
 	vy *= damp
 	var sp2 := vx * vx + vy * vy

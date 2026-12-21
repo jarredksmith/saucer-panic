@@ -1,1 +1,1 @@
-#define FW_VERSION "8411fa509b"
+#define FW_VERSION "ebcbb02bfb"

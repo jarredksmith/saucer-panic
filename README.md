@@ -267,6 +267,63 @@ tonic cures everything, just never how you expect.
 Left out of the brief for now: the X-ray layer under the playfield, wandering bumpers, the
 giant hand, magnetic balls, a second pair of flippers, and a playfield change for each patient.
 
+## Rules: Slingshot
+
+Nine worlds. One ball. No brakes. The ball is your spacecraft and the solar system is one
+continuous trip, from Earth orbit out past Pluto.
+
+Slingshot has a layout of its own: the middle of the table is an open **gravity well** with a
+planet floating over it, and there are no inner orbit walls, so a ball sent up the left side
+rides the outer arch right round the top. The planet's gravity really does bend the ball.
+
+- **Orbital capture.** A ball that enters the well at speed is caught in orbit round the
+  planet and speeds up with every lap. **Left flipper** tightens the orbit, **right flipper**
+  widens it, **both together** fire the thrusters and let go. Every lap scores, more each time.
+  Let go and the ball is flung along its path: a gravitational slingshot.
+- **Orbital decay.** An orbit only lasts so long, then spirals in to an emergency landing.
+  **Fuel** from the ramps keeps the next orbit alive longer.
+- **Missions and transfers.** Every world has a short mission. Finish it and the transfer
+  window opens: a lit arc turning round the well. Get into orbit (the orange **Hyperdrive**
+  ramp on the left drops the ball straight in) and let go while the ball is inside the arc to
+  slingshot to the next world. Let go outside it and the ball just flies back into play.
+- **The trip is saved.** A new game picks up at the world the last game reached, after power-off
+  too. (Set `RESUME` to false at the top of `scripts/rules_slingshot.gd` to always start at Earth.)
+- **Gravity Assist** (right ramp, it wraps the planet): back-to-back shots build orbital
+  velocity up to 5X, which multiplies laps and transfers.
+- **The twelve stops**
+  - Earth: deploy 3 satellites (the targets beside the well).
+  - The Moon: low gravity. 5 bumper hits.
+  - Mercury: 3 ramps or orbit laps. Solar flares come more often here.
+  - Venus: thick air slows the ball in the upper half and the target lamps are dark. 3 targets.
+  - Mars: a dust storm dims the table. 2 ruins (left orbit or the corner drop targets).
+  - The Asteroid Belt: five asteroids block the middle of the table. Smash them all.
+  - Jupiter: a huge gravity field bends every shot. Free the four moons with orbit laps or
+    drop targets for 5-ball **Galilean Multiball**.
+  - Saturn: three ring tracks in the well. Do a lap in each (steer with the flippers) for
+    3-ball **Ringworld Multiball**.
+  - Uranus: gravity pulls sideways, and swaps sides every 12 seconds. 2 ramps or left orbits.
+  - Neptune: the Great Dark Spot roams the lower table and pulls the ball in. Dive in twice.
+  - Pluto: the lights go out, with a pool of light round the ball. 3 targets.
+  - Interstellar space: the finale.
+- **Solar flares**: every minute or so (or by completing the S-U-N lanes) a wave of light
+  sweeps up the table, throws every ball upward and gives 2X scoring.
+- **Wormholes** (Mars, Neptune, the finale and the whole second system): a ball sent up either
+  side channel comes out high on the other side at the same speed.
+- **Time dilation**: knock down all four corner drop targets and the balls move at half speed
+  for ten seconds while the flippers stay at full speed.
+- **Satellites**: every three hits on the right-hand target bank builds one (three at most).
+  Each multiplies orbit laps and adds fuel at the start of every ball.
+- **Upper flipper** on the right fires across the top of the well at the corner drop targets.
+- **Beyond the Heliopause**: 120 seconds, two balls, nobody lost. Make five gravity assists
+  (orbit, and let go inside the arc), then one more to leave the solar system for 100,000,000.
+  That unlocks the **second solar system** for good: new names, new colours, different
+  gravity on every world, and wormholes everywhere.
+
+Changed from the brief because the engine has one flat playfield: Mars has no second table
+underneath, Uranus turns gravity sideways without rotating the playfield, and Saturn's rings
+are orbit tracks inside the well. The cabinet nudge is not used (the kid-friendly no-tilt
+setting stays), and the backglass visor does not change with the destination.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the

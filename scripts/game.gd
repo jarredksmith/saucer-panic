@@ -114,7 +114,7 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 	for n in ["flipper", "bumper", "sling", "target", "drop", "lane", "spinner", "launch", "ramp", "drain",
 			"saucer_hit", "explode", "multiball", "extra", "jackpot", "start", "tilt", "bonus",
 			"glitch", "growl", "powerdown", "moo", "thunder", "siren", "gusher", "gulp", "cheer", "whinny", "wind",
-			"ding", "doors", "chomp", "bubbles", "piano", "zap", "organ", "rewind", "clunk", "static", "tvoff", "glug", "rattle", "fizz", "kaching", "cluck", "clink"]:
+			"ding", "doors", "chomp", "bubbles", "piano", "zap", "organ", "rewind", "clunk", "static", "tvoff", "glug", "rattle", "fizz", "kaching", "cluck", "clink", "thrust", "warp", "beep", "hum", "worm"]:
 		var path := "res://assets/sfx/%s.wav" % n
 		if adir != "" and ResourceLoader.exists(adir + String(swap.get(n, n)) + ".mp3"):
 			path = adir + String(swap.get(n, n)) + ".mp3"
@@ -165,6 +165,9 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 		rules.setup(self)
 	elif String(features.get("rules", "")) == "badmedicine":
 		rules = BmRules.new()
+		rules.setup(self)
+	elif String(features.get("rules", "")) == "slingshot":
+		rules = SlRules.new()
 		rules.setup(self)
 	var mv = features.get("mover", null)
 	if mv is Dictionary:
