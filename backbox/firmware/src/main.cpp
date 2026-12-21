@@ -68,7 +68,7 @@ void lcd_blit(int x, int y, int w, int h, const uint8_t *pixels) {
 }
 
 static void redraw_all() {
-    draw_art(st.table);
+    if (st.names) draw_names(); else draw_art(st.table);
     draw_panel(st, millis());
     last_draw_at = millis();
 }
@@ -119,6 +119,7 @@ void loop() {
     if (st.linked && now - last_line_at > 6000) {      // the game has gone quiet
         st.linked = false;
         dirty = true;
+        if (st.names) { st.names = false; redraw_all(); }
     }
     // BOOT button
     static uint32_t down_at = 0;

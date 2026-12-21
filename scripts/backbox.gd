@@ -3,6 +3,7 @@ extends Node
 ## Tells the backbox display what to show. It sends short text lines over UDP to
 ## pi/backbox_bridge.py, which passes them to the display's USB serial port.
 ##   S,table,state,score,ball,bonus_x,high      M,message text
+##   N,1 / N,0   show or hide a table's page of names in place of its picture (Founding Fathers)
 
 const PORT := 47800
 
@@ -12,6 +13,8 @@ var last_msg := -1
 var resend := 0.0
 var linked := false      # the bridge says a display is plugged in
 var quiet := 0.0
+var names := false
+var names_resend := 0.0
 
 
 func _ready() -> void:
@@ -36,6 +39,12 @@ func update(delta: float, table_index: int, game: Game, hud: Hud) -> void:
 		last_line = line
 		resend = 1.0
 		udp.put_packet((line + "\n").to_utf8_buffer())
+	var want: bool = game.rules != null and game.rules.get("names_on") == true and game.state == Game.PLAY
+	names_resend -= delta
+	if want != names or (want and names_resend <= 0.0):
+		names = want
+		names_resend = 1.0
+		udp.put_packet(("N,%d\n" % int(want)).to_utf8_buffer())
 	if hud.msg_serial != last_msg:
 		last_msg = hud.msg_serial
 		var text := hud.msg_last.to_upper().replace("\n", " ").left(20)

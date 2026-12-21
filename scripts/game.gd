@@ -67,6 +67,10 @@ var both_flips := false
 const TILT_ENABLED := false      # no tilt penalty: nudge as much as you like
 var start_mb_on_release := false
 var combo_side := ""
+var players := 1            # tables with "players" in their features take up to four, one after another
+var player := 0
+var pstate: Array = []      # per player: {"score", "extra_balls", "rules"}
+var tilt_warned := 0.0
 var combo_time := 0.0
 var combo_n := 0
 var skill_time := 0.0
@@ -303,6 +307,9 @@ func start_game() -> void:
 	state = PLAY
 	score = 0
 	ball_num = 1
+	players = 1
+	player = 0
+	pstate = [{}]
 	wave = 1
 	saucer_hp = 3
 	ramps_to_mb = RAMPS_FOR_MB
@@ -380,17 +387,46 @@ func _after_bonus() -> void:
 		hud.message("SHOOT AGAIN", "", 1.6)
 		_start_ball()
 		return
-	ball_num += 1
+	if players > 1:
+		# hand the table to the next player; the ball number goes up when everyone has had a turn
+		pstate[player] = {"score": score, "extra_balls": extra_balls, "extra_awarded": extra_awarded,
+				"rules": rules.save_state() if rules and rules.has_method("save_state") else {}}
+		player = (player + 1) % players
+		_count("players:turn")
+		if player == 0:
+			ball_num += 1
+		if ball_num <= BALLS_PER_GAME:
+			var ps: Dictionary = pstate[player]
+			score = int(ps.get("score", 0))
+			extra_balls = int(ps.get("extra_balls", 0))
+			extra_awarded = bool(ps.get("extra_awarded", false))
+			if rules and rules.has_method("load_state"):
+				rules.load_state(ps.get("rules", {}))
+			_start_ball()
+			hud.message("PLAYER %d" % (player + 1), "BALL %d   %s" % [ball_num, Hud.commas(score)], 2.4)
+			return
+	else:
+		ball_num += 1
 	if ball_num > BALLS_PER_GAME:
 		if rules and rules.has_method("final_bonus"):
 			score += rules.final_bonus()      # the guests' reviews are worth points
 		state = OVER
 		state_time = 0.0
+		var winner := ""
+		if players > 1:
+			var best := 0
+			for i in range(players):
+				if int(pstate[i]["score"]) > int(pstate[best]["score"]):
+					best = i
+			score = int(pstate[best]["score"])
+			winner = "PLAYER %d WINS" % (best + 1)
 		last_score = score
 		if score > high_score:
 			high_score = score
-			hud.message("NEW HIGH SCORE", Hud.commas(score), 4.5)
+			hud.message("NEW HIGH SCORE" if winner == "" else winner + "  NEW HIGH SCORE", Hud.commas(score), 4.5)
 			play("extra")
+		elif winner != "":
+			hud.message(winner, Hud.commas(score), 4.5)
 		else:
 			hud.message("GAME OVER", Hud.commas(score), 4.5)
 		if rules and rules.has_method("game_over"):
@@ -446,7 +482,10 @@ func tick(dt: float) -> void:
 					start_tap = false
 				if Input.is_action_just_released("start") and start_tap:
 					start_tap = false
-					view_change.emit()
+					if _can_join():
+						_join()
+					else:
+						view_change.emit()
 			_quit_check(dt)
 		BONUS:
 			_quit_check(dt)
@@ -459,11 +498,26 @@ func tick(dt: float) -> void:
 	_update_lamps()
 	view.update(phys, dt, charge)
 	var info := "BALL %d/%d  BONUS %dX" % [mini(ball_num, BALLS_PER_GAME), BALLS_PER_GAME, bonus_x]
+	if players > 1:
+		info = "PLAYER %d OF %d  " % [player + 1, players] + info
 	if x2_time > 0.0:
 		info += "  2X SCORE"
 	if state == ATTRACT:
 		info = "HIGH " + Hud.commas(high_score)
 	hud.set_score(score, info)
+
+
+func _can_join() -> bool:
+	## More players join with Start during the first player's first ball, as on a real machine.
+	var most := int((table.get("features", {}) as Dictionary).get("players", 1))
+	return players < most and player == 0 and ball_num == 1 and extra_balls == 0
+
+
+func _join() -> void:
+	players += 1
+	pstate.append({})
+	hud.message("PLAYER %d JOINS" % players, "%d PLAYERS" % players, 2.0)
+	play("start")
 
 
 func _off_check(dt: float) -> bool:
@@ -577,6 +631,10 @@ func _read_input(dt: float) -> void:
 		if nd != Vector2.ZERO:
 			phys.nudge(nd)
 			tilt_meter += 1.0
+			if tilt_meter > 1.6 and tilt_warned <= 0.0 and voice_lines.has("tilt"):
+				tilt_warned = 6.0                      # a warning only: this cabinet has no tilt penalty
+				hud.message(tx("tilt_warn", "TILT WARNING"), "", 1.6)
+				say("tilt")
 			if TILT_ENABLED and tilt_meter > 2.6:
 				tilted = true
 				phys.flippers_enabled = false
@@ -585,6 +643,7 @@ func _read_input(dt: float) -> void:
 				play("tilt")
 				say("tilt")
 	tilt_meter = maxf(0.0, tilt_meter - dt * 0.7)
+	tilt_warned = maxf(0.0, tilt_warned - dt)
 
 
 func _launched() -> void:

@@ -326,36 +326,39 @@ setting stays), and the backglass visor does not change with the destination.
 
 ## Rules: Founding Fathers
 
-**Stop the Presses!** It is the night shift at a Philadelphia print shop, Franklin is on the
-desk, and the front page keeps coming out wrong. Put the story of July 1776 in the right order.
+**Stop the Presses!** Built to the rule sheet as written. Three balls, one to four players.
+You are an apprentice on the night shift; a silver ball has jammed the press and scrambled the
+dates in tomorrow's paper. Franklin hosts.
 
-The layout is its own: the **press** stands in the middle with the **PRINT** scoop in its foot,
-the **bell loop** is a small horseshoe to its right, the amber **VOTE** ramp on the left crosses
-the whole table to the right flipper, the blue **SIGN** ramp is on the right, the bumpers sit
-upper left, and each side has a four-target **type case**.
+- **Players.** During the first player's first ball, each tap of **Start** adds a player (up
+  to four). Players take turns ball by ball and each keeps their own progress.
+- **The First Edition.** The amber **VOTE** ramp lights JUL 2 and feeds the right flipper.
+  **PRINT** lights JUL 4, holds the ball two seconds for the front page, and ejects toward the
+  left flipper. The blue **SIGN** ramp lights AUG 2, rings the bell and launches two more
+  balls. 100,000 for each correct shot; an out-of-order shot earns 10,000 and flashes the next
+  shot. Progress carries between balls.
+- **Extra! Extra!** Three-ball multiball. Either ramp inks the press, PRINT issues a batch of
+  50 copies for 250,000, and four batches light the bell loop for a million. It ends when one
+  ball remains.
+- **The Committee of Five.** Five seats: left bank (Adams), VOTE (Franklin), PRINT
+  (Jefferson, with the callout that he wrote the draft for the committee), SIGN (Sherman),
+  right bank (Livingston). With all five seated, PRINT again for 500,000.
+- **The Baltimore Edition.** Clear both banks, every target. The first reveals Mary Katharine
+  Goddard, the second Baltimore. PRINT reveals her January 1777 broadside and the signers'
+  names fill the backglass (the backbox display) until you ring the bell for 1,000,000.
+- **Stop the Presses!** Follows straight on. The date sequence again in 30 seconds with no
+  shot hints. A garbled headline shows until the right shot turns it into the real story. A
+  miss costs time only. Win 1,776,000 and the illustrated front page. Retry via the bell.
+- **Copy Desk.** Between balls: two choices for six seconds. Left or right flipper chooses,
+  both skip. A correct answer doubles the next made shot. The answer is always shown and
+  spoken. No penalty for skipping.
+- **Tilt warning.** "Easy! That's movable type!" plays on hard nudging. Nudging needs nudge
+  buttons or keys; the four-button cabinet has none.
 
-- **First Edition.** Shoot the dates in order: **VOTE** (July 2, Congress votes for
-  independence), **PRINT** (July 4, the text is adopted and Dunlap prints about 200), **SIGN**
-  (August 2, most delegates sign). 100,000 each in order, 10,000 and a pointer to the right
-  shot when out of order.
-- **Extra! Extra!** Finishing the dates starts a three-ball multiball. Either ramp inks the
-  press, then PRINT issues a batch of 50 copies for 250,000. Four batches (200 copies) light
-  the bell loop for 1,000,000. It ends when one ball is left.
-- **The Committee of Five.** Five seats: left type case (Adams), VOTE (Franklin), PRINT
-  (Jefferson), SIGN (Sherman), right type case (Livingston). Then PRINT for 500,000.
-- **The Baltimore Edition.** Set the type in both cases: four hits a side, and a hit on a piece
-  already set sets the next one. The first case reveals Mary Katharine Goddard, the second
-  Baltimore. PRINT shows her January 1777 broadside with the signers' names, then ring the
-  bell for 1,000,000.
-- **Stop the Presses!** Starts as the Baltimore Edition goes out. The date sequence again in
-  30 seconds with every shot lamp dark. A right shot turns a garbled headline into the real
-  one, a wrong one costs 4 seconds. Win 1,776,000 and the illustrated front page. Out of
-  time? Ring the bell to try again. After a win the paper starts over as the second printing
-  and everything scores double (then triple, and so on).
-- **Copy Desk.** Before balls 2 and 3 Franklin asks a question. **Left flipper** or **right
-  flipper** picks an answer, **both** skip. A right answer doubles your next made shot; a wrong
-  one costs nothing, and the answer is read out either way.
-- **INK lanes** at the top raise the bonus multiplier; the lit lane is the skill shot.
+Not in the rule sheet, so chosen here: a miss in Stop the Presses! costs 4 seconds
+(`MISS_SECS` in `scripts/rules_founding.gd`); after a win the paper starts again from the
+First Edition at the same scores; and the bumpers, slingshots, INK lanes, orbits, PRESS lanes
+and end-of-ball bonus score as they do on the other tables.
 
 ## How it is built
 

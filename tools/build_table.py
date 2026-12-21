@@ -1028,14 +1028,14 @@ def founding():
             "bumper_glow": [1.0, 0.75, 0.3], "beam": [1.0, 0.9, 0.5],
         },
         "text": {"intro": ["FOUNDING FATHERS", "STOP THE PRESSES"], "letters_done": ["PRESS SPELLED", "EXTRA BALL"],
-                 "letters_again": "PRESS SPELLED", "multiball": ["EXTRA! EXTRA!", "INK THE PRESS ON A RAMP  THEN PRINT"]},
-        "features": {"rules": "founding"},
+                 "letters_again": "PRESS SPELLED", "tilt_warn": "EASY! THAT'S MOVABLE TYPE!", "multiball": ["EXTRA! EXTRA!", "INK THE PRESS ON A RAMP  THEN PRINT"]},
+        "features": {"rules": "founding", "players": 4},
         "ff": {"press": [C, 13.4], "bell": [hc[0], hc[1]], "print": [C, 15.75]},
         "sfx": {},
         "voice": {"start": "v_welcome", "gameover": "v_night", "multiball": "v_extra",
                   "eagle": "v_eagle", "shift": "v_shift", "jul2": "v_jul2", "jul4": "v_jul4", "aug2": "v_aug2",
                   "five": "v_five", "goddard": "v_goddard", "stop": "v_stop", "story": "v_story",
-                  "q0": "v_q0", "q1": "v_q1", "q2": "v_q2", "q3": "v_q3"},
+                  "q0": "v_q0", "q1": "v_q1", "q2": "v_q2", "q3": "v_q3", "tilt": "v_tilt"},
     }
     d = A("tables", "founding")
     out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),

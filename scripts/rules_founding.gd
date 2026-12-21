@@ -11,9 +11,11 @@ extends RefCounted
 ##   PRINT for 500,000.
 ## The Baltimore Edition: clear both banks of type, PRINT the Goddard broadside, ring the bell
 ##   for 1,000,000.
-## Stop the Presses! (starts when the Baltimore Edition goes out): the date sequence again in 30
-##   seconds with no hints. A miss costs time.
-##   1,776,000 and the front page. Retry at the bell.
+## Stop the Presses! (after all three editions): the date sequence again in 30 seconds with no
+##   shot hints. Each right shot turns a garbled headline into the real story. A miss costs time
+##   only. 1,776,000 and the illustrated front page. Retry at the bell.
+## Everything here follows Press-Rules.txt. Where that sheet gives no number (the time a miss
+## costs, scores for bumpers and the like) the value is marked "not in the sheet".
 ## Copy Desk: before balls two and three, a two-choice question. Left or right flipper answers,
 ##   both skip. A right answer doubles the next made shot. The answer is always given.
 
@@ -21,6 +23,7 @@ const SHOTS := ["vote", "print", "sign"]
 const DATE := ["JULY 2: CONGRESS VOTES FOR INDEPENDENCE", "JULY 4: DECLARATION ADOPTED  DUNLAP PRINTS ABOUT 200",
 		"AUGUST 2: DELEGATES BEGIN SIGNING"]
 const GARBLED := ["JXLY 4: KING VOTES FOR TEA?", "AUGXST 2: FRANKLIN PRINTS 2 COPIES?", "JULY 2: EVERYBODY SIGNED AT ONCE?"]
+const MISS_SECS := 4.0          # not in the sheet: it says only "a miss costs time"
 const SEATS := ["ADAMS", "FRANKLIN", "JEFFERSON", "SHERMAN", "LIVINGSTON"]
 const SEAT_SHOT := ["LEFT BANK", "VOTE", "PRINT", "SIGN", "RIGHT BANK"]
 const QUIZ := [
@@ -34,7 +37,7 @@ var g: Game
 var toys = null
 var now_t := 0.0
 var edition := 0                # 0 first edition, 1 committee, 2 Baltimore, 3 stop the presses
-var printing := 1               # goes up each time the whole paper is finished
+var names_on := false           # the signers' names are filling the backglass
 var step := 0                   # how far through the date sequence
 var seats := [false, false, false, false, false]
 var bank := [[false, false, false, false], [false, false, false, false]]
@@ -68,7 +71,7 @@ func setup(game: Game) -> void:
 
 func new_game() -> void:
 	edition = 0
-	printing = 1
+	names_on = false
 	step = 0
 	seats = [false, false, false, false, false]
 	bank = [[false, false, false, false], [false, false, false, false]]
@@ -93,13 +96,17 @@ func new_ball() -> void:
 	lanes = [false, false, false]
 	skill_lane = randi() % 3
 	captures.clear()
-	if g.ball_num > 1 and not stop_on:
+	if stop_on:                       # the ball was lost mid-run: retry via the bell
+		stop_on = false
+		stop_ready = true
+		_music(false)
+	if g.ball_num > 1:
 		quiz = {"q": quiz_i % 4, "t": 6.0, "asked": false}
 		quiz_i += 1
 
 
 func debug(what: String) -> void:
-	## --ok=e1 | e2 | stop | page | extra | quiz
+	## --ok=e1 | e2 | e2p | seated | stop | page | extra | quiz | p3 | names
 	if what == "e1":
 		edition = 1
 	elif what == "e2":
@@ -107,6 +114,21 @@ func debug(what: String) -> void:
 	elif what == "stop":
 		edition = 3
 		stop_ready = true
+	elif what == "p3":
+		g.players = 3
+		g.pstate = [{}, {}, {}]
+	elif what == "names":
+		edition = 2
+		bank_done = [true, true]
+		broadside = true
+		bell_lit = true
+		names_on = true
+	elif what == "e2p":
+		edition = 2
+		bank_done = [true, true]
+	elif what == "seated":
+		edition = 1
+		seats = [true, true, false, true, true]
 	elif what == "extra":
 		step = 2
 	elif what == "page":
@@ -121,7 +143,7 @@ func debug(what: String) -> void:
 # ------------------------------------------------------------------ helpers
 func _score(n: int) -> int:
 	## A right answer at the Copy Desk doubles the next made shot.
-	var v := n * printing
+	var v := n
 	if double_next:
 		double_next = false
 		v *= 2
@@ -189,6 +211,9 @@ func tick(dt: float) -> void:
 	_quiz_tick(dt)
 	if stop_on:
 		stop_t -= dt
+		if stop_t > 0.0 and g.hud.msg_time <= 0.0:
+			# the headline still waiting to be put right, and the clock
+			g.hud.message(GARBLED[step], "%d SECONDS" % int(ceil(stop_t)), 1.0)
 		if stop_t <= 0.0:
 			stop_on = false
 			stop_ready = true
@@ -378,15 +403,14 @@ func _shot(s: String) -> void:
 	# Stop the Presses: the dates again, against the clock
 	if stop_on:
 		if i == step:
-			g.hud.message(DATE[i], "", 2.6)
+			g.hud.message(DATE[i], "THE REAL STORY", 2.6)
 			g.play("paper")
-			g.add(250000)
 			step += 1
 			if step >= 3:
 				_front_page()
 		else:
-			stop_t = maxf(0.5, stop_t - 4.0)
-			g.hud.message(GARBLED[i], "WRONG ORDER  4 SECONDS LOST", 1.8)
+			stop_t = maxf(0.5, stop_t - MISS_SECS)      # a miss costs time only
+			g.hud.message("MISSED", "%d SECONDS LOST" % int(MISS_SECS), 1.4)
 			g.play("quill")
 		return
 	if extra:
@@ -410,12 +434,9 @@ func _shot(s: String) -> void:
 			g.hud.message("OUT OF ORDER  10,000", "NEXT: " + ["THE AMBER VOTE RAMP", "PRINT", "THE BLUE SIGN RAMP"][step], 2.0)
 		return
 	if edition == 1:
-		if s == "print" and seats[0] and seats[1] and seats[3] and seats[4]:
-			if not seats[2]:
-				_seat(2)
+		if s == "print" and not seats.has(false):
 			var n := _score(500000)
-			g.hud.message("THE COMMITTEE OF FIVE", "JEFFERSON WROTE THE DRAFT FOR ALL FIVE  " + Hud.commas(n), 4.0)
-			g.say("five", 2.0)
+			g.hud.message("THE COMMITTEE OF FIVE", "THE DRAFT GOES TO PRESS  " + Hud.commas(n), 4.0)
 			g.play("fanfare")
 			g._count("ff:committee")
 			_next_edition()
@@ -426,6 +447,7 @@ func _shot(s: String) -> void:
 		if s == "print" and bank_done[0] and bank_done[1] and not broadside:
 			broadside = true
 			bell_lit = true
+			names_on = true
 			_score(250000)
 			g.hud.message("GODDARD'S BROADSIDE  JANUARY 1777", "THE FIRST WITH MOST SIGNERS' NAMES  RING THE BELL", 4.0)
 			g.say("goddard", 2.0)
@@ -445,9 +467,11 @@ func _seat(i: int) -> void:
 	g._count("ff:seat")
 	g.play("quill")
 	var left := seats.count(false)
-	g.hud.message(SEATS[i] + " TAKES A SEAT", ("%d SEATS TO FILL" % left) if left > 0 else "NOW PRINT IT", 2.0)
-	if seats[0] and seats[1] and seats[3] and seats[4] and not seats[2]:
-		g.hud.message(SEATS[i] + " TAKES A SEAT", "ONE SEAT LEFT: SHOOT PRINT", 2.4)
+	g.hud.message(SEATS[i] + " TAKES A SEAT", ("%d SEATS TO FILL" % left) if left > 0 else "ALL FIVE SEATED  FINISH WITH PRINT", 2.4)
+	if i == 2:
+		# the callout explains that Jefferson wrote the draft for the committee
+		g.hud.message("JEFFERSON TAKES A SEAT", "HE WROTE THE DRAFT FOR THE COMMITTEE OF FIVE", 3.4)
+		g.say("five", 2.0)
 
 
 func _bank(side: int, i: int, key: String) -> void:
@@ -457,9 +481,8 @@ func _bank(side: int, i: int, key: String) -> void:
 	if edition == 1 and not stop_on and not extra:
 		_seat(0 if side == 0 else 4)
 	elif edition == 2 and not stop_on and not extra and not bank_done[side]:
-		# a hit on a piece of type that is already set sets the next one along, so four hits fill a case
 		if bank[side][i]:
-			i = bank[side].find(false)
+			return
 		bank[side][i] = true
 		g.add(25000)
 		if bank[side][0] and bank[side][1] and bank[side][2] and bank[side][3] and not bank_done[side]:
@@ -489,6 +512,7 @@ func _bell() -> void:
 		return
 	if bell_lit and edition == 2 and broadside:
 		bell_lit = false
+		names_on = false
 		var n2 := _score(1000000)
 		g.hud.message("THE BALTIMORE EDITION IS OUT", Hud.commas(n2), 3.0)
 		g.play("jackpot")
@@ -570,16 +594,15 @@ func _front_page() -> void:
 	stop_on = false
 	front_pages += 1
 	g._count("ff:front_page")
-	g.add(1776000 * printing)
-	g.hud.message("THAT'S THE REAL STORY", Hud.commas(1776000 * printing), 6.0)
+	g.add(1776000)
+	g.hud.message("THAT'S THE REAL STORY", Hud.commas(1776000), 6.0)
 	g.say("story")
 	g.play("fanfare")
 	g.view.flash()
 	if toys:
 		toys.show_page("frontpage", 6.0)
 	_music(false)
-	# the next printing starts over, worth more
-	printing += 1
+	# the sheet stops here; the paper starts again from the First Edition at the same scores
 	edition = 0
 	step = 0
 	seats = [false, false, false, false, false]
@@ -589,10 +612,28 @@ func _front_page() -> void:
 	g.say("shift", 30.0)
 
 
-func final_bonus() -> int:
-	return front_pages * 500000 + (edition + (printing - 1) * 3) * 100000
-
-
 func game_over() -> void:
-	g.hud.message("EDITIONS OUT: %d   FRONT PAGES: %d" % [edition + (printing - 1) * 3, front_pages],
-			"+" + Hud.commas(final_bonus()), 6.0)
+	names_on = false
+
+
+# ------------------------------------------------------------------ 1 to 4 players
+const KEEP := ["edition", "step", "seats", "bank", "bank_done", "broadside", "bell_lit", "names_on",
+		"stop_ready", "double_next", "quiz_i", "front_pages"]
+
+
+func save_state() -> Dictionary:
+	## What one player carries from ball to ball. A Stop the Presses run cut short can be retried at the bell.
+	var d := {}
+	for k in KEEP:
+		var v = get(k)
+		d[k] = v.duplicate(true) if v is Array else v
+	if stop_on:
+		d["stop_ready"] = true
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	new_game()
+	for k in d:
+		var v = d[k]
+		set(k, v.duplicate(true) if v is Array else v)

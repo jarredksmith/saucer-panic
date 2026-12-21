@@ -27,6 +27,7 @@ struct BackboxState {
     char message[24] = "";
     uint32_t message_until = 0;   // millisecond clock value when the message expires
     bool linked = false;          // the game is talking to us
+    bool names = false;           // a page of names is showing in place of the picture
 };
 
 static uint8_t panel_buf[SCREEN_W * PANEL_H * 2];
@@ -86,6 +87,62 @@ static void draw_art(int table) {
     }
 }
 
+// FOUNDING FATHERS: Mary Katharine Goddard's Baltimore broadside of January 1777 was the first
+// printing to carry the signers' names. It has 55 of the 56: Thomas McKean had not yet signed.
+static const char *const SIGNERS[] = {
+    "J HANCOCK", "J BARTLETT", "W WHIPPLE", "M THORNTON", "S ADAMS", "J ADAMS", "R T PAINE", "E GERRY",
+    "S HOPKINS", "W ELLERY", "R SHERMAN", "S HUNTINGTON", "W WILLIAMS", "O WOLCOTT", "W FLOYD",
+    "P LIVINGSTON", "F LEWIS", "L MORRIS", "R STOCKTON", "J WITHERSPOON", "F HOPKINSON", "J HART",
+    "A CLARK", "R MORRIS", "B RUSH", "B FRANKLIN", "J MORTON", "G CLYMER", "J SMITH", "G TAYLOR",
+    "J WILSON", "G ROSS", "C RODNEY", "G READ", "S CHASE", "W PACA", "T STONE", "C CARROLL",
+    "G WYTHE", "R H LEE", "T JEFFERSON", "B HARRISON", "T NELSON JR", "F L LEE", "C BRAXTON",
+    "W HOOPER", "J HEWES", "J PENN", "E RUTLEDGE", "T HEYWARD JR", "T LYNCH JR", "A MIDDLETON",
+    "B GWINNETT", "L HALL", "G WALTON",
+};
+#define SIGNER_COUNT ((int)(sizeof SIGNERS / sizeof SIGNERS[0]))
+
+static uint8_t strip_buf[SCREEN_W * 16 * 2];
+
+// One line of small text into the strip that starts at screen row `top`.
+static void strip_text(const char *s, int x, int y, int top, uint16_t c) {
+    if (y + 8 <= top || y >= top + 16) return;
+    for (; *s; s++, x += 8) {
+        int ch = (unsigned char)*s;
+        if (ch < 32 || ch > 95) ch = '?';
+        for (int gy = 0; gy < 8; gy++) {
+            int row_y = y + gy - top;
+            if (row_y < 0 || row_y >= 16) continue;
+            uint8_t row = pgm_read_byte(&FONT8[(ch - 32) * 8 + gy]);
+            for (int gx = 0; gx < 8; gx++) {
+                int px = x + gx;
+                if (!(row & (0x80 >> gx)) || px < 0 || px >= SCREEN_W) continue;
+                uint8_t *p = strip_buf + (row_y * SCREEN_W + px) * 2;
+                p[0] = (uint8_t)(c >> 8);
+                p[1] = (uint8_t)c;
+            }
+        }
+    }
+}
+
+// The names fill the picture area: a heading and three columns, like the broadside's own.
+static void draw_names() {
+    const uint16_t paper = pack565(232, 216, 176), ink = pack565(38, 26, 16), red = pack565(150, 30, 20);
+    const char *h1 = "IN CONGRESS, JULY 4, 1776";
+    const char *h2 = "BALTIMORE: MARY KATHARINE GODDARD";
+    int rows = (SIGNER_COUNT + 2) / 3;
+    for (int top = 0; top < ART_H; top += 16) {
+        for (int i = 0; i < SCREEN_W * 16; i++) {
+            strip_buf[i * 2] = (uint8_t)(paper >> 8);
+            strip_buf[i * 2 + 1] = (uint8_t)paper;
+        }
+        strip_text(h1, (SCREEN_W - (int)strlen(h1) * 8) / 2, 2, top, red);
+        strip_text(h2, (SCREEN_W - (int)strlen(h2) * 8) / 2, 12, top, ink);
+        for (int i = 0; i < SIGNER_COUNT; i++)
+            strip_text(SIGNERS[i], 2 + (i / rows) * 108, 23 + (i % rows) * 8, top, ink);
+        lcd_blit(0, top, SCREEN_W, 16, strip_buf);
+    }
+}
+
 // Draws the score panel. `now` is a millisecond clock.
 static void draw_panel(const BackboxState &s, uint32_t now) {
     int t = (s.table >= 0 && s.table < TABLE_COUNT) ? s.table : 0;
@@ -135,7 +192,7 @@ static void draw_panel(const BackboxState &s, uint32_t now) {
     lcd_blit(0, ART_H, SCREEN_W, PANEL_H, panel_buf);
 }
 
-// One line from the game: "S,table,state,score,ball,bonus_x,high" or "M,text".
+// One line from the game: "S,table,state,score,ball,bonus_x,high", "M,text" or "N,1" / "N,0".
 // Returns 1 when the table changed (the picture needs redrawing), 2 for a settings command, else 0.
 static int backbox_parse(BackboxState &s, char *line, uint32_t now, char *command_out) {
     if (line[0] == 'S' && line[1] == ',') {
@@ -143,6 +200,7 @@ static int backbox_parse(BackboxState &s, char *line, uint32_t now, char *comman
         long long score = 0, high = 0;
         if (sscanf(line + 2, "%d,%d,%lld,%d,%d,%lld", &table, &state, &score, &ball, &bx, &high) != 6) return 0;
         bool changed = table != s.table || !s.linked;
+        if (s.names && (table != s.table || state != ST_PLAY)) { s.names = false; changed = true; }
         s.table = table; s.state = state; s.score = score; s.ball = ball; s.bonus_x = bx; s.high = high;
         s.linked = true;
         return changed ? 1 : 0;
@@ -151,6 +209,12 @@ static int backbox_parse(BackboxState &s, char *line, uint32_t now, char *comman
         snprintf(s.message, sizeof s.message, "%s", line + 2);
         s.message_until = now + 2200;
         return 0;
+    }
+    if (line[0] == 'N' && line[1] == ',') {
+        bool on = line[2] == '1';
+        bool changed = on != s.names;
+        s.names = on;
+        return changed ? 1 : 0;
     }
     if ((line[0] == 'C' || line[0] == 'F') && line[1] == 0) {
         *command_out = line[0];

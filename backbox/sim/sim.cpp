@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
         backbox_parse(st, line, now, &cmd);
         lines++;
     }
-    draw_art(st.table);
+    if (st.names) draw_names(); else draw_art(st.table);
     draw_panel(st, now);
     FILE *f = fopen(argc > 1 ? argv[1] : "screen.ppm", "wb");
     fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H);
