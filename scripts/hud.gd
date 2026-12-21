@@ -155,7 +155,19 @@ func message(top: String, bottom := "", secs := 2.0) -> void:
 	msg_last = top
 	msg_lbl.text = top
 	msg_sub.text = bottom
+	_fit(msg_lbl, 20)
+	_fit(msg_sub, 14)
 	msg_time = secs
+
+
+func _fit(l: Label, size: int) -> void:
+	## Long lines shrink to fit the panel instead of being cut off.
+	var f: Font = l.get_theme_font("font")
+	var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var room := l.size.x - 6.0
+	var want := size if w <= room else maxi(9, int(floor(size * room / w)))
+	if l.get_theme_font_size("font_size") != want:
+		l.add_theme_font_size_override("font_size", want)
 
 
 func set_picker(index: int, count: int) -> void:

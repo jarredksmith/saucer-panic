@@ -948,6 +948,101 @@ def slingshot():
     return t, out
 
 
+def founding():
+    """FOUNDING FATHERS: Stop the Presses! A 1776 print shop. The press and its PRINT scoop stand
+    in the centre; right of it a lane leads up into a small horseshoe loop round the bell; the
+    amber VOTE ramp (left) crosses the whole table to the right flipper, the blue SIGN ramp is on the right;
+    bumpers upper left; a bank of four type targets on each side of the lower field."""
+    t = Table("founding")
+    t.shell()
+    t.guides()
+    t.top_lanes("INK", col=(1.0, 0.8, 0.2))
+    t.pop_bumpers([(-5.9, 6.7), (-3.5, 8.4), (-6.3, 9.7)])
+    # the press: a solid block with a pointed top, and the PRINT scoop let into its foot
+    t.poly([(-2.1, 16.6), (-2.1, 11.2), (C, 10.2), (0.7, 11.2), (0.7, 16.6)])
+    t.poly([(-2.1, 16.6), (-1.6, 16.6), (-1.6, 14.9), (0.2, 14.9), (0.2, 16.6), (0.7, 16.6)])
+    for x in (-2.1, -1.6, 0.2, 0.7):
+        t.post((x, 16.6), 0.15)
+    t.post((C, 10.2), 0.18)
+    t.sensor("print", (C, 15.75), 0.55)
+    t.holes.append(((C, 15.75), (255, 220, 120)))
+    t.dark.append(([(-2.1, 16.6), (-2.1, 11.2), (C, 10.2), (0.7, 11.2), (0.7, 16.6)], (40, 22, 10, 235)))
+    # the bell loop: up the lane right of the press, round the bell and down the far side
+    hc, ro, ri = (3.5, 11.3), 2.3, 0.6
+    arc = lambda r, n: [(hc[0] + r * math.cos(math.radians(a)), hc[1] - r * math.sin(math.radians(a)))
+                        for a in np.linspace(180, 0, n)]
+    t.poly([(hc[0] - ro, 13.6)] + arc(ro, 15) + [(hc[0] + ro, 13.6)])
+    t.post((hc[0] - ro, 13.6), 0.18)
+    t.post((hc[0] + ro, 13.6), 0.18)
+    t.seg((6.7, 7.6), (C - 0.45, 10.0))                                   # a roof over the loop, running out just past the press's peak
+    t.seg((4.65, 9.31), (7.0, 10.0))                                      # and the gap beside the loop is closed top and bottom
+    t.seg((hc[0] + ro, 13.6), (7.0, 14.4))
+    t.poly([(hc[0] - ri, 13.0)] + arc(ri, 9) + [(hc[0] + ri, 13.0), (hc[0] - ri, 13.0)])
+    for x in (hc[0] - ri, hc[0] + ri):
+        t.post((x, 13.0), 0.15)
+    t.sensor("bell", (hc[0], hc[1] - 1.45), 0.75)
+    t.sensor("bell_in", (hc[0] - 1.45, 12.3), 0.7)
+    lane = [(hc[0] - ro, 13.6)] + arc(ro, 15) + [(hc[0] + ro, 13.6), (hc[0] + ri, 13.0)] + arc(ri, 9)[::-1] + [(hc[0] - ri, 13.0)]
+    t.dark.append((lane, (90, 60, 8, 150)))
+    vote = [(-5.4, 17.8, 0.0), (-5.4, 15.4, 1.5), (-5.6, 12.6, 2.6), (-4.0, 10.0, 3.2), (-0.7, 8.4, 3.5), (3.2, 8.0, 3.5),
+            (6.4, 9.4, 3.3), (7.9, 12.5, 3.0), (7.9, 22.0, 2.4), (7.5, 26.0, 1.6), (6.35, 28.2, 0.6), (6.35, 29.3, 0.0)]
+    t.ramp_lane(lambda x: x, "l", path=vote, col=(1.0, 0.65, 0.1))
+    t.ramp_lane(mx, "r", col=(0.3, 0.55, 1.0))                # SIGN stays on its own side and feeds the right flipper too
+    # type cases: a bank of four standups on each side
+    for side, m in (("l", lambda x: x), ("r", mx)):
+        a, b = (m(-8.3), 18.9), (m(-7.4), 21.9)
+        for i in range(4):
+            p = [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) for f in (i / 4.0, (i + 1) / 4.0)]
+            t.seg(p[0], p[1], k="stand_%s%d" % (side, i), h=0.9, e=0.6)
+            mid = ((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2)
+            t.insert("bank_%s%d" % (side, i), (mid[0] + (0.8 if side == "l" else -0.8), mid[1] + 0.2), 0.27, (1.0, 0.95, 0.75))
+        t.post(b, 0.18)
+    t.insert("print", (C, 18.6), 0.8, (1.0, 0.85, 0.2), shape="arrow")
+    t.insert("bell", (1.8, 20.2), 0.65, (1.0, 0.85, 0.2), shape="arrow")
+    for i in range(4):
+        t.insert("batch%d" % i, (C + (-2.15, -1.3, 1.3, 2.15)[i], 18.45 - 0.25 * (i in (0, 3))), 0.3, (1.0, 0.95, 0.75), str(50 * (i + 1)))
+    seat_cols = [(0.3, 0.55, 1.0), (1.0, 0.25, 0.2), (1.0, 0.85, 0.2), (1.0, 0.25, 0.2), (0.3, 0.55, 1.0)]
+    for i in range(5):
+        t.insert("seat%d" % i, (C + (i - 2) * 1.5, 23.3 + 0.35 * abs(i - 2)), 0.62, seat_cols[i], shape="arrow")
+    for i, lab in enumerate(("JUL 2", "JUL 4", "AUG 2")):
+        t.insert("date%d" % i, (C + (i - 1) * 2.6, 25.5), 0.72, (1.0, 0.92, 0.6), lab)
+    t.lower_playfield("PRESS", letter_col=(1.0, 0.85, 0.3), extra_pos=(C, 32.0))
+    t.captions = [
+        ("VOTE", (-5.4, 19.2), 17, (255, 215, 140)), ("SIGN", (mx(-5.4), 19.2), 17, (170, 205, 255)),
+        ("PRINT", (C, 17.5), 16, (255, 235, 170)), ("BELL", (1.8, 21.1), 13, (255, 235, 170)),
+        ("COMMITTEE OF FIVE", (C, 24.45), 11, (255, 235, 200)), ("TYPE", (-7.0, 23.0), 12, (255, 235, 200)),
+        ("TYPE", (mx(-7.0), 23.0), 12, (255, 235, 200)),
+    ]
+    base = "res://assets/tables/founding/"
+    t.extra = {
+        "title": ["FOUNDING", "FATHERS"], "name": "FOUNDING FATHERS",
+        "scoop": [C, 15.75], "scoop_eject": [C, 17.6],
+        "theme": {
+            "playfield": base + "playfield.jpg", "backglass": base + "backglass.jpg", "backwall": base + "backwall.jpg",
+            "env": base + "env.jpg", "sling": base + "sling.jpg", "sling_r": base + "sling_r.jpg",
+            "corner": base + "corner.jpg", "apron": base + "apron.jpg",
+            "bumper_model": base + "bumper.glb", "toy": "founding",
+            "music": base + "audio/music.mp3", "audio_dir": base + "audio/",
+            "title_color": [1.0, 0.95, 0.78], "title_outline": [0.85, 0.2, 0.1],
+            "rubber": [0.8, 0.12, 0.1], "trim": [0.95, 0.78, 0.35], "apron_color": [0.06, 0.14, 0.24],
+            "bumper_glow": [1.0, 0.75, 0.3], "beam": [1.0, 0.9, 0.5],
+        },
+        "text": {"intro": ["FOUNDING FATHERS", "STOP THE PRESSES"], "letters_done": ["PRESS SPELLED", "EXTRA BALL"],
+                 "letters_again": "PRESS SPELLED", "multiball": ["EXTRA! EXTRA!", "INK THE PRESS ON A RAMP  THEN PRINT"]},
+        "features": {"rules": "founding"},
+        "ff": {"press": [C, 13.4], "bell": [hc[0], hc[1]], "print": [C, 15.75]},
+        "sfx": {},
+        "voice": {"start": "v_welcome", "gameover": "v_night", "multiball": "v_extra",
+                  "eagle": "v_eagle", "shift": "v_shift", "jul2": "v_jul2", "jul4": "v_jul4", "aug2": "v_aug2",
+                  "five": "v_five", "goddard": "v_goddard", "stop": "v_stop", "story": "v_story",
+                  "q0": "v_q0", "q1": "v_q1", "q2": "v_q2", "q3": "v_q3"},
+    }
+    d = A("tables", "founding")
+    out = {"json": os.path.join(d, "table.json"), "dir": d, "raw_dir": os.path.join(d, "raw"),
+           "lane_strip": (12, 28, 60, 230), "chevron": (255, 200, 90, 210)}
+    return t, out
+
+
 # ====================================================================== texture
 def jewel(r, col, arrow=False):
     """A faceted, glossy lens with a chrome bezel, drawn as its own RGBA tile."""
@@ -1267,7 +1362,7 @@ def synth_sfx():
     save("sub_knock", thump(140, 36, 0.45, 8, 1.0))
 
 
-TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine, "slingshot": slingshot}
+TABLES = {"saucer": saucer_panic, "backrooms": backrooms, "oklahoma": oklahoma, "lastresort": lastresort, "deadair": deadair, "badmedicine": badmedicine, "slingshot": slingshot, "founding": founding}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or list(TABLES)

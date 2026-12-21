@@ -18,7 +18,7 @@ const SETTINGS := "user://settings.cfg"
 const TABLES := ["res://assets/table.json", "res://assets/tables/backrooms/table.json",
 		"res://assets/tables/oklahoma/table.json", "res://assets/tables/lastresort/table.json",
 		"res://assets/tables/deadair/table.json", "res://assets/tables/badmedicine/table.json",
-		"res://assets/tables/slingshot/table.json"]
+		"res://assets/tables/slingshot/table.json", "res://assets/tables/founding/table.json"]
 
 var vp: SubViewport
 var screen: Sprite2D

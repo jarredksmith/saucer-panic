@@ -324,6 +324,39 @@ underneath, Uranus turns gravity sideways without rotating the playfield, and Sa
 are orbit tracks inside the well. The cabinet nudge is not used (the kid-friendly no-tilt
 setting stays), and the backglass visor does not change with the destination.
 
+## Rules: Founding Fathers
+
+**Stop the Presses!** It is the night shift at a Philadelphia print shop, Franklin is on the
+desk, and the front page keeps coming out wrong. Put the story of July 1776 in the right order.
+
+The layout is its own: the **press** stands in the middle with the **PRINT** scoop in its foot,
+the **bell loop** is a small horseshoe to its right, the amber **VOTE** ramp on the left crosses
+the whole table to the right flipper, the blue **SIGN** ramp is on the right, the bumpers sit
+upper left, and each side has a four-target **type case**.
+
+- **First Edition.** Shoot the dates in order: **VOTE** (July 2, Congress votes for
+  independence), **PRINT** (July 4, the text is adopted and Dunlap prints about 200), **SIGN**
+  (August 2, most delegates sign). 100,000 each in order, 10,000 and a pointer to the right
+  shot when out of order.
+- **Extra! Extra!** Finishing the dates starts a three-ball multiball. Either ramp inks the
+  press, then PRINT issues a batch of 50 copies for 250,000. Four batches (200 copies) light
+  the bell loop for 1,000,000. It ends when one ball is left.
+- **The Committee of Five.** Five seats: left type case (Adams), VOTE (Franklin), PRINT
+  (Jefferson), SIGN (Sherman), right type case (Livingston). Then PRINT for 500,000.
+- **The Baltimore Edition.** Set the type in both cases: four hits a side, and a hit on a piece
+  already set sets the next one. The first case reveals Mary Katharine Goddard, the second
+  Baltimore. PRINT shows her January 1777 broadside with the signers' names, then ring the
+  bell for 1,000,000.
+- **Stop the Presses!** Starts as the Baltimore Edition goes out. The date sequence again in
+  30 seconds with every shot lamp dark. A right shot turns a garbled headline into the real
+  one, a wrong one costs 4 seconds. Win 1,776,000 and the illustrated front page. Out of
+  time? Ring the bell to try again. After a win the paper starts over as the second printing
+  and everything scores double (then triple, and so on).
+- **Copy Desk.** Before balls 2 and 3 Franklin asks a question. **Left flipper** or **right
+  flipper** picks an answer, **both** skip. A right answer doubles your next made shot; a wrong
+  one costs nothing, and the answer is read out either way.
+- **INK lanes** at the top raise the bonus multiplier; the lit lane is the skill shot.
+
 ## How it is built
 
 - `tools/build_table.py` defines each table's layout and writes its `table.json`, the
