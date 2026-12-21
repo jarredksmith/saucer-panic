@@ -29,6 +29,7 @@ top-down with the whole table in view, and a low player's-eye view. The choice i
 | Start         | 1, S                     |
 | Nudge         | X (left), . (right)      |
 | Button setup  | M on the title screen    |
+| Rules, high scores, stats | Hold Start for 3 seconds on the title screen (or G) |
 | Change table  | Flippers on the title screen (or T) |
 | Change view   | Start during a game (or V) |
 | Quit to title | Hold Start and Launch together for 2 seconds |
@@ -81,7 +82,7 @@ game start when the Pi boots to the desktop.
 the display, plug in a keyboard and press R until it is right. The choice is saved.
 
 **Buttons.** The encoder shows up as a USB gamepad, and which input is which depends on how
-you wired it. On the title screen, hold any button for 3 seconds. The game then asks you
+you wired it. On the title screen, hold any button except Start for 3 seconds (Launch is the easy one). The game then asks you
 to press each button in turn: left flipper, right flipper, launch, start, nudge left,
 nudge right. Wait 10 seconds to skip one you did not wire.
 
@@ -359,6 +360,19 @@ Not in the rule sheet, so chosen here: a miss in Stop the Presses! costs 4 secon
 (`MISS_SECS` in `scripts/rules_founding.gd`); after a win the paper starts again from the
 First Edition at the same scores; and the bumpers, slingshots, INK lanes, orbits, PRESS lanes
 and end-of-ball bonus score as they do on the other tables.
+
+## Rules guide, high scores and stats
+
+On the title screen a tap of **Start** begins a game, and holding Start by itself for 3 seconds
+opens the guide for the table that is showing. The flippers turn the pages and Start closes it.
+
+- **Rules.** How to play, then that table's rules. The words live in `tools/guide_text.py`;
+  run it after editing to rewrite `assets/guide.json`.
+- **High scores.** The top five for each table, with initials. After a game, anyone who made
+  the board picks three letters with the flippers and confirms each with Start (or Launch).
+  A best score from before the board existed is kept and shown as `---`.
+- **Stats.** Games played, best score and longest ball for that table. A game abandoned with
+  Start and Launch does not count.
 
 ## Boot straight into the game
 

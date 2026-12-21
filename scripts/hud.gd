@@ -25,6 +25,13 @@ var pick_lbl: Label
 var panel: ColorRect
 var edge: ColorRect
 var compact := false    # the backbox display is showing the score: keep the top of the screen clear
+var guide: Guide
+var entry: Control
+var entry_who: Label
+var entry_place: Label
+var entry_score: Label
+var entry_chars: Array[Label] = []
+var entry_mark: ColorRect
 
 
 func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -113,7 +120,7 @@ func build(table: Dictionary = {}) -> void:
 	hi_lbl = _label(attract, dmd_font, 14, Color(0.5, 1.0, 0.4), Rect2(40, 866, W - 80, 30))
 	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 900, W - 80, 26))
 	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
-	hint.text = "HOLD ANY BUTTON 3 SEC (OR PRESS M)\nTO SET UP YOUR BUTTONS"
+	hint.text = "HOLD START 3 SEC: RULES AND SCORES\nHOLD LAUNCH 3 SEC (OR M): BUTTON SETUP"
 	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 778, W - 80, 28))
 
 	# button setup screen
@@ -130,6 +137,47 @@ func build(table: Dictionary = {}) -> void:
 	setup_lbl = _label(setup, dmd_font, 16, Color.WHITE, Rect2(30, 330, W - 60, 360))
 	setup_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	setup_lbl.clip_text = false
+
+
+	# initials for the high score board
+	entry = Control.new()
+	entry.size = Vector2(W, H)
+	entry.visible = false
+	add_child(entry)
+	var eb := ColorRect.new()
+	eb.color = Color(0.02, 0.02, 0.08, 0.96)
+	eb.size = Vector2(W, H)
+	entry.add_child(eb)
+	entry_who = _label(entry, title_font, 40, Color(1.0, 0.88, 0.2), Rect2(0, 200, W, 60))
+	entry_place = _label(entry, dmd_font, 14, Color.WHITE, Rect2(20, 280, W - 40, 30))
+	entry_score = _label(entry, dmd_font, 26, AMBER, Rect2(20, 330, W - 40, 44))
+	for i in range(3):
+		var l := _label(entry, dmd_font, 84, Color.WHITE, Rect2(105 + i * 130, 450, 130, 130))
+		l.clip_text = false
+		entry_chars.append(l)
+	entry_mark = ColorRect.new()
+	entry_mark.color = AMBER
+	entry_mark.size = Vector2(96, 8)
+	entry.add_child(entry_mark)
+	var eh := _label(entry, dmd_font, 12, Color(0.8, 0.8, 0.8), Rect2(20, 680, W - 40, 60))
+	eh.text = "FLIPPERS: CHANGE LETTER\n\nSTART: NEXT"
+
+	guide = Guide.new()
+	add_child(guide)
+	guide.build(table)
+
+
+func show_entry(on: bool, who := "", place := "", score := "", letters := "AAA", pos := 0) -> void:
+	entry.visible = on
+	if not on:
+		return
+	entry_who.text = who
+	entry_place.text = place
+	entry_score.text = score
+	for i in range(3):
+		entry_chars[i].text = letters.substr(i, 1)
+		entry_chars[i].add_theme_color_override("font_color", AMBER if i == pos else Color.WHITE)
+	entry_mark.position = Vector2(122 + pos * 130, 590)
 
 
 static func commas(n: int) -> String:
@@ -174,10 +222,10 @@ func set_picker(index: int, count: int) -> void:
 	pick_lbl.text = "< FLIPPERS CHANGE TABLE  %d/%d >" % [index + 1, count] if count > 1 else ""
 
 
-func show_attract(on: bool, hi: int = 0, last: int = -1) -> void:
+func show_attract(on: bool, hi: int = 0, last: int = -1, who := "") -> void:
 	attract.visible = on
 	if on:
-		hi_lbl.text = "HIGH SCORE " + commas(hi)
+		hi_lbl.text = "HIGH SCORE " + (who + " " if who != "" and who != "---" else "") + commas(hi)
 		last_lbl.text = ("LAST GAME " + commas(last)) if last >= 0 else ""
 
 
@@ -199,4 +247,4 @@ func tick(delta: float) -> void:
 	panel.visible = showing or not compact
 	edge.visible = panel.visible
 	panel.modulate.a = 0.88 if compact else 1.0
-	press_lbl.visible = fmod(clock, 1.0) < 0.62
+	press_lbl.visible = fmod(clock, 1.0) < 0.62 or press_lbl.text != "PRESS START"

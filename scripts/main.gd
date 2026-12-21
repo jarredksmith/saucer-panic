@@ -347,6 +347,8 @@ func _layout() -> void:
 func _physics_process(delta: float) -> void:
 	if args.has("sim") or args.has("shots") or switching or game == null:
 		return
+	if args.has("inputtest"):
+		_input_test()
 	game.tick(delta)
 
 
@@ -374,6 +376,24 @@ func _process(_delta: float) -> void:
 			game.bot = true
 		if args.has("ok") and frames == 8 and game.rules:
 			game.rules.debug(String(args["ok"]))
+		if args.has("guide") and frames == 8:           # --guide=PAGE: the rules guide, for a picture of it
+			game.open_guide()
+			for i in range(int(args["guide"])):
+				hud.guide.turn(1)
+		if args.has("guidecheck") and frames >= 8:      # --guidecheck: does every page fit?
+			if frames == 8:
+				game.open_guide()
+			elif frames % 3 == 0:
+				print("guide %s page %d/%d '%s' over by %d" % [game.table_id, hud.guide.page + 1, hud.guide.pages.size(),
+						hud.guide.head.text, int(hud.guide.overflow())])
+				if hud.guide.page == hud.guide.pages.size() - 1:
+					get_tree().quit()
+					return
+				hud.guide.turn(1)
+			return
+		if args.has("entry") and frames == 8:           # --entry: the initials screen
+			game.entry_queue = [{"player": 0, "score": 12345600}]
+			game._next_entry()
 		var wait := 520 if args.has("play") else 20
 		if args.has("frames"):
 			wait = int(args["frames"])
@@ -746,3 +766,46 @@ func _parts(delta: float) -> void:
 		get_tree().quit()
 		return
 	parts_list[parts_i].visible = false
+
+
+# ------------------------------------------------------------------ --inputtest=tap|guide|entry
+var it_f := 0
+
+
+func _input_test() -> void:
+	## Presses the buttons on a script and prints what the game did, to check the title-screen
+	## controls, the guide and the initials screen without a cabinet.
+	it_f += 1
+	var mode := String(args["inputtest"])
+	var plan := {}
+	if mode == "tap":
+		plan = {10: ["+start"], 20: ["-start"], 40: ["?"]}
+	elif mode == "guide":
+		plan = {10: ["+start"], 150: ["?"], 200: ["?"], 220: ["-start"], 230: ["+flip_r"], 235: ["-flip_r", "?"],
+				250: ["+start"], 252: ["?"], 260: ["-start"], 280: ["?"]}
+	elif mode == "entry":
+		plan = {10: ["entry"], 15: ["?"], 20: ["+flip_r"], 22: ["-flip_r"], 25: ["?"], 30: ["+flip_r"], 32: ["-flip_r"], 35: ["?"], 40: ["+start"], 42: ["-start"],
+				50: ["+flip_l"], 52: ["-flip_l"], 60: ["+start"], 62: ["-start"], 70: ["+launch"], 72: ["-launch"], 90: ["?"]}
+	elif mode == "over":
+		plan = {10: ["+start"], 14: ["-start"], 40: ["over"], 215: ["?"], 500: ["?", "+start"], 504: ["-start"], 510: ["+start"],
+				514: ["-start"], 520: ["+start"], 524: ["-start"], 560: ["?"]}
+	for step in plan.get(it_f, []):
+		var a := String(step)
+		if a == "?":
+			print("inputtest f=%d state=%d guide=%s page=%d board=%s games=%s letters=%s" % [it_f, game.state, hud.guide.visible,
+					hud.guide.page, str(game.board), str(game.career), str(game.entry_letters)])
+		elif a == "over":
+			game.score = 777000
+			game.ball_num = 3
+			game.ball_clock = 75.0
+			game._end_ball()
+		elif a == "entry":
+			game.board = [["OLD", 500]]
+			game.entry_queue = [{"player": 0, "score": 900}, {"player": 0, "score": 100}]
+			game._next_entry()
+		elif a.begins_with("+"):
+			Input.action_press(a.substr(1))
+		else:
+			Input.action_release(a.substr(1))
+	if it_f > 600:
+		get_tree().quit()

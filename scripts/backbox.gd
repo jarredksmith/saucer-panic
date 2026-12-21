@@ -32,7 +32,13 @@ func update(delta: float, table_index: int, game: Game, hud: Hud) -> void:
 		linked = false
 	if game == null or hud == null:
 		return
-	var line := "S,%d,%d,%d,%d,%d,%d" % [table_index, game.state, game.score, game.ball_num, game.bonus_x,
+	# the backbox knows four states; the guide counts as the title screen, initials as game over
+	var st := game.state
+	if st == Game.GUIDE:
+		st = Game.ATTRACT
+	elif st == Game.ENTRY:
+		st = Game.OVER
+	var line := "S,%d,%d,%d,%d,%d,%d" % [table_index, st, game.score, game.ball_num, game.bonus_x,
 			game.high_score]
 	resend -= delta
 	if line != last_line or resend <= 0.0:

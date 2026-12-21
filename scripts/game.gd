@@ -5,7 +5,7 @@ extends Node
 signal table_change(dirn: int)
 signal view_change
 
-enum { ATTRACT, PLAY, BONUS, OVER, SETUP }
+enum { ATTRACT, PLAY, BONUS, OVER, SETUP, GUIDE, ENTRY }
 
 const BALLS_PER_GAME := 3
 const SAVE_PATH := "user://saucer_panic.cfg"
@@ -101,6 +101,24 @@ var mover_speed := 0.0
 var mover_cool := 0.0
 var one_ramp := false
 var rules = null          # a table's own rule set (OkRules), or null for the shared rules
+
+# the rules guide (hold Start on the title screen), the top-five board and the per-table stats
+const GUIDE_SECS := 3.0
+const BOARD_SIZE := 5
+const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+var board: Array = []         # [[initials, score], ...] best first
+var career := {}              # {"games", "longest_ball"} for this table
+var start_hold := 0.0
+var start_armed := false
+var guide_idle := 0.0
+var ball_clock := -1.0        # seconds since this ball was first launched; -1 until it is
+var entry_queue: Array = []   # [{"player", "score"}] still to put their initials in
+var entry_letters := [0, 0, 0]
+var entry_pos := 0
+var entry_idle := 0.0
+var entry_repeat := 0.0
+var was_down := {}             # buttons as they were last tick, for the guide and initials screens
+var last_initials := "AAA"
 
 
 func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
@@ -229,6 +247,15 @@ func _load_save() -> void:
 	if cf.load(SAVE_PATH) != OK:
 		return
 	high_score = int(cf.get_value("scores", "high_" + table_id, cf.get_value("scores", "high", 0) if table_id == "saucer" else 0))
+	var b = cf.get_value("board", table_id, [])
+	board = b if b is Array else []
+	if board.is_empty() and high_score > 0:
+		board = [["---", high_score]]          # the best score from before there was a board
+	if not board.is_empty():
+		high_score = int(board[0][1])
+	var c = cf.get_value("career", table_id, {})
+	career = c if c is Dictionary else {}
+	last_initials = String(cf.get_value("board", "last_initials", "AAA"))
 	var m = cf.get_value("input", "map", {})
 	if m is Dictionary and not m.is_empty():
 		setup_map = m
@@ -239,6 +266,9 @@ func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
 	cf.set_value("scores", "high_" + table_id, high_score)
+	cf.set_value("board", table_id, board)
+	cf.set_value("board", "last_initials", last_initials)
+	cf.set_value("career", table_id, career)
 	cf.set_value("input", "map", setup_map)
 	cf.save(SAVE_PATH)
 
@@ -290,9 +320,15 @@ func _fix_nudge() -> void:
 func _enter_attract() -> void:
 	state = ATTRACT
 	state_time = 0.0
-	hud.show_attract(true, high_score, last_score)
+	hud.show_attract(true, high_score, last_score, String(board[0][0]) if not board.is_empty() else "")
 	view.set_blackout(false)
 	hud.show_setup(false)
+	hud.guide.visible = false
+	hud.show_entry(false)
+	hud.press_lbl.text = "PRESS START"
+	was_down["start"] = true          # a Start still held from the last screen has to be let go first
+	start_armed = false
+	start_hold = 0.0
 	for b in phys.balls.duplicate():
 		phys.remove_ball(b)
 	phys.flippers_enabled = true
@@ -359,6 +395,7 @@ func _start_ball() -> void:
 	skill_lane = randi() % 3
 	skill_time = 0.0
 	spin_left = 0
+	ball_clock = -1.0
 	if rules:
 		rules.new_ball()
 	_serve(false)
@@ -372,6 +409,9 @@ func _serve(auto: bool) -> void:
 
 func _end_ball() -> void:
 	view.set_blackout(false)
+	if not bot and ball_clock > float(career.get("longest_ball", 0.0)):
+		career["longest_ball"] = snappedf(ball_clock, 0.1)
+	ball_clock = -1.0
 	state = BONUS
 	state_time = 0.0
 	x2_time = 0.0
@@ -421,6 +461,15 @@ func _after_bonus() -> void:
 			score = int(pstate[best]["score"])
 			winner = "PLAYER %d WINS" % (best + 1)
 		last_score = score
+		entry_queue.clear()
+		if not bot:
+			career["games"] = int(career.get("games", 0)) + 1
+			if players > 1:
+				for i in range(players):
+					entry_queue.append({"player": i + 1, "score": int(pstate[i]["score"])})
+				entry_queue.sort_custom(func(a, b): return int(a["score"]) > int(b["score"]))
+			else:
+				entry_queue.append({"player": 0, "score": score})
 		if score > high_score:
 			high_score = score
 			hud.message("NEW HIGH SCORE" if winner == "" else winner + "  NEW HIGH SCORE", Hud.commas(score), 4.5)
@@ -456,6 +505,14 @@ func tick(dt: float) -> void:
 		setup_cool = maxf(0.0, setup_cool - dt)
 		view.update(phys, dt, 0.0)
 		return
+	if state == GUIDE:
+		_guide_tick(dt)
+		view.update(phys, dt, 0.0)
+		return
+	if state == ENTRY:
+		_entry_tick(dt)
+		view.update(phys, dt, 0.0)
+		return
 
 	_read_input(dt)
 	phys.step(dt)
@@ -469,8 +526,10 @@ func tick(dt: float) -> void:
 				pass
 			elif any_hold > 3.0:
 				_begin_setup()
-			elif Input.is_action_just_pressed("start") or bot:
+			elif bot:
 				start_game()
+			else:
+				_start_check(dt)
 		PLAY:
 			_play_tick(dt)
 			# A tap of Start changes the camera view. It acts on release, so that holding
@@ -493,7 +552,7 @@ func tick(dt: float) -> void:
 				_after_bonus()
 		OVER:
 			if state_time > 4.6:
-				_enter_attract()
+				_next_entry()
 
 	_update_lamps()
 	view.update(phys, dt, charge)
@@ -505,6 +564,151 @@ func tick(dt: float) -> void:
 	if state == ATTRACT:
 		info = "HIGH " + Hud.commas(high_score)
 	hud.set_score(score, info)
+
+
+# ------------------------------------------------------------------ rules guide, board, stats
+func _start_check(dt: float) -> void:
+	## On the title screen a tap of Start begins a game (on release) and holding it by itself
+	## for three seconds opens the rules guide.
+	var others := Input.is_action_pressed("flip_l") or Input.is_action_pressed("flip_r") or Input.is_action_pressed("launch")
+	if _hit("start"):
+		start_armed = not others
+		start_hold = 0.0
+	if not start_armed:
+		return
+	if others:
+		start_armed = false
+		hud.press_lbl.text = "PRESS START"
+	elif Input.is_action_pressed("start"):
+		start_hold += dt
+		if start_hold >= GUIDE_SECS:
+			start_armed = false
+			open_guide()
+		elif start_hold > 0.6:
+			hud.press_lbl.text = "RULES IN %d" % int(ceil(GUIDE_SECS - start_hold))
+	else:
+		start_armed = false
+		hud.press_lbl.text = "PRESS START"
+		start_game()
+
+
+func open_guide() -> void:
+	state = GUIDE
+	guide_idle = 0.0
+	was_down.clear()
+	hud.msg_time = 0.0
+	hud.show_attract(false)
+	hud.guide.open(table_id, int(features.get("players", 1)), board, career)
+	play("target")
+
+
+func _hit(action: String) -> bool:
+	## True on the tick a button goes down. Call it once a tick for each button being watched.
+	var down := Input.is_action_pressed(action)
+	var fresh: bool = down and not bool(was_down.get(action, true))
+	was_down[action] = down
+	return fresh
+
+
+func _guide_tick(dt: float) -> void:
+	guide_idle += dt
+	var l := _hit("flip_l")
+	var r := _hit("flip_r")
+	var s := _hit("start")
+	if l or r:
+		hud.guide.turn(-1 if l else 1)
+		guide_idle = 0.0
+		play("lane")
+	elif s or guide_idle > 120.0:
+		_enter_attract()
+
+
+func board_place(n: int) -> int:
+	## Where a score would land on the board (0 is first), or -1 if it does not make it.
+	if n <= 0:
+		return -1
+	for i in range(board.size()):
+		if n > int(board[i][1]):
+			return i
+	return board.size() if board.size() < BOARD_SIZE else -1
+
+
+func board_add(initials: String, n: int) -> int:
+	var at := board_place(n)
+	if at < 0:
+		return -1
+	board.insert(at, [initials, n])
+	while board.size() > BOARD_SIZE:
+		board.pop_back()
+	high_score = int(board[0][1])
+	return at
+
+
+func _next_entry() -> void:
+	## After the game-over message: each player whose score makes the top five puts in initials.
+	while not entry_queue.is_empty() and board_place(int(entry_queue[0]["score"])) < 0:
+		entry_queue.pop_front()
+	if entry_queue.is_empty():
+		_save()
+		_enter_attract()
+		return
+	state = ENTRY
+	was_down.clear()
+	entry_pos = 0
+	entry_idle = 0.0
+	entry_letters = [0, 0, 0]
+	for i in range(3):
+		entry_letters[i] = maxi(0, LETTERS.find(last_initials.substr(i, 1)))
+	play("extra")
+	_entry_show()
+
+
+func _entry_show() -> void:
+	var e: Dictionary = entry_queue[0]
+	var who := ("PLAYER %d" % int(e["player"])) if int(e["player"]) > 0 else "GREAT SCORE"
+	var txt := ""
+	for i in range(3):
+		txt += LETTERS[entry_letters[i]]
+	hud.show_entry(true, who, "NUMBER %d ON THE BOARD" % (board_place(int(e["score"])) + 1), Hud.commas(int(e["score"])), txt, entry_pos)
+
+
+func _entry_tick(dt: float) -> void:
+	entry_idle += dt
+	var dirn := 0
+	var l := Input.is_action_pressed("flip_l")
+	var r := Input.is_action_pressed("flip_r")
+	var hl := _hit("flip_l")
+	var hr := _hit("flip_r")
+	if hl or hr:
+		dirn = -1 if hl else 1
+		entry_repeat = 0.45
+	elif l != r:                       # held: the letters run
+		entry_repeat -= dt
+		if entry_repeat <= 0.0:
+			entry_repeat = 0.11
+			dirn = -1 if l else 1
+	if dirn != 0:
+		entry_idle = 0.0
+		entry_letters[entry_pos] = posmod(entry_letters[entry_pos] + dirn, LETTERS.length())
+		play("lane")
+		_entry_show()
+	var ok_s := _hit("start")
+	var ok_l := _hit("launch")
+	if ok_s or ok_l:
+		entry_idle = 0.0
+		entry_pos += 1
+		play("target")
+		if entry_pos < 3:
+			_entry_show()
+	if entry_pos >= 3 or entry_idle > 30.0:
+		var txt := ""
+		for i in range(3):
+			txt += LETTERS[entry_letters[i]]
+		last_initials = txt
+		var e: Dictionary = entry_queue.pop_front()
+		board_add(txt, int(e["score"]))
+		hud.show_entry(false)
+		_next_entry()
 
 
 func _can_join() -> bool:
@@ -605,7 +809,7 @@ func _read_input(dt: float) -> void:
 	phys.flippers[1].pressed = fr
 	for i in range(2, phys.flippers.size()):          # upper flippers share their side's button
 		phys.flippers[i].pressed = fl if phys.flippers[i].sgn > 0.0 else fr
-	if joy_down > 0 and state == ATTRACT:
+	if joy_down > 0 and state == ATTRACT and not Input.is_action_pressed("start"):
 		any_hold += dt
 	else:
 		any_hold = 0.0
@@ -647,6 +851,8 @@ func _read_input(dt: float) -> void:
 
 
 func _launched() -> void:
+	if ball_clock < 0.0:
+		ball_clock = 0.0
 	if save_armed:
 		save_armed = false
 		ball_save = 12.0
@@ -1103,6 +1309,9 @@ func _input(event: InputEvent) -> void:
 		joy_down = maxi(0, joy_down + (1 if event.pressed else -1))
 	if state == ATTRACT and event is InputEventKey and event.pressed and event.physical_keycode == KEY_M:
 		_begin_setup()
+		return
+	if state == ATTRACT and event is InputEventKey and event.pressed and event.physical_keycode == KEY_G:
+		open_guide()
 		return
 	if state != SETUP or setup_cool > 0.0:
 		return
