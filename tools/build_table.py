@@ -240,9 +240,7 @@ def backrooms():
     # centre: the noclip hole, sheltered from above, between two pillars
     noclip = (-0.45, 15.7)
     t.poly([(-1.25, 14.2), (-0.45, 13.7), (0.35, 14.2)], h=0.8)
-    t.post((-0.45, 13.7), 0.18)
-    t.post((-1.25, 14.2), 0.18)
-    t.post((0.35, 14.2), 0.18)
+    t.post((-0.45, 13.7), 0.18)        # only the peak has a post: one at the foot of either slope gave a ball somewhere to perch
     t.sensor("noclip", noclip, 0.5)
     t.holes.append((noclip, (255, 240, 150)))
     t.insert("noclip", (-0.45, 18.5), 0.7, (0.6, 0.9, 1.0), shape="arrow")
@@ -259,7 +257,7 @@ def backrooms():
         t.seg((x0 + dw * i, 17.3), (x0 + dw * (i + 1), 17.3), k="drop%d" % i, h=1.1, e=0.35)
     t.post((x0, 17.3), 0.15)
     t.post((x1, 17.3), 0.15)
-    t.post((x0, 14.6), 0.18)
+    t.post((x0, 14.8), 0.18)        # just under the roof's low corner, so a ball rolling off the roof has nothing to perch against
     t.sensor("scoop", exit_c, 0.6)
     t.holes.append((exit_c, (255, 70, 60)))
     t.seg((x0 - 0.16, 14.9), (x0 - 0.16, 17.0), k="stand_r", h=0.9, e=0.6)
