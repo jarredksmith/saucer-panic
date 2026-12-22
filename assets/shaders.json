@@ -1,0 +1,383 @@
+[
+ {
+  "kind": "mesh",
+  "props": {
+   "shading_mode": 0,
+   "texture_filter": 5
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "cull_mode": 2
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "cull_mode": 2,
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "custom multi",
+  "props": {}
+ },
+ {
+  "kind": "multi",
+  "props": {
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "multi",
+  "props": {
+   "cull_mode": 2
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {}
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "shading_mode": 0
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "blend_mode": 1,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "cull_mode": 2,
+   "emission_enabled": true,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "blend_mode": 1,
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "multi",
+  "props": {
+   "blend_mode": 1,
+   "shading_mode": 0,
+   "transparency": 1,
+   "vertex_color_use_as_albedo": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "cull_mode": 2,
+   "shading_mode": 0
+  }
+ },
+ {
+  "kind": "Label3D",
+  "props": {
+   "billboard": 1,
+   "no_depth_test": true
+  }
+ },
+ {
+  "kind": "custom",
+  "lamp": true,
+  "props": {}
+ },
+ {
+  "kind": "ball",
+  "lamp": true,
+  "props": {}
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "shading_mode": 0,
+   "texture_filter": 5
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2,
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "custom multi",
+  "lamp": true,
+  "props": {}
+ },
+ {
+  "kind": "multi",
+  "lamp": true,
+  "props": {
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "multi",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {}
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "blend_mode": 1,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "emission_enabled": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2,
+   "emission_enabled": true,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 1,
+   "vertex_color_use_as_albedo": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "emission_enabled": true,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "lamp": true,
+  "props": {
+   "alpha_cut": 1,
+   "billboard": 1
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "props": {
+   "alpha_cut": 1,
+   "billboard": 1
+  }
+ },
+ {
+  "kind": "particles",
+  "lamp": true,
+  "props": {}
+ },
+ {
+  "kind": "particles",
+  "lamp": true,
+  "props": {
+   "shading_mode": 0
+  }
+ },
+ {
+  "kind": "Label3D",
+  "lamp": true,
+  "props": {
+   "billboard": 1,
+   "no_depth_test": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "blend_mode": 1,
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "multi",
+  "lamp": true,
+  "props": {
+   "blend_mode": 1,
+   "shading_mode": 0,
+   "transparency": 1,
+   "vertex_color_use_as_albedo": true
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "shading_mode": 0
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "alpha_antialiasing_mode": 0,
+   "cull_mode": 2,
+   "emission_enabled": true,
+   "transparency": 2
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "alpha_antialiasing_mode": 0,
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 2
+  }
+ },
+ {
+  "kind": "particles",
+  "lamp": true,
+  "props": {
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "lamp": true,
+  "props": {
+   "billboard": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "lamp": true,
+  "props": {
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "Label3D",
+  "props": {}
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "cull_mode": 2,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "props": {
+   "billboard": 1,
+   "no_depth_test": true
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "props": {
+   "alpha_cut": 1
+  }
+ },
+ {
+  "kind": "Sprite3D",
+  "props": {
+   "alpha_cut": 1,
+   "billboard": 1,
+   "no_depth_test": true
+  }
+ },
+ {
+  "kind": "particles",
+  "props": {
+   "shading_mode": 0
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "emission_enabled": true,
+   "transparency": 1
+  }
+ },
+ {
+  "kind": "mesh",
+  "props": {
+   "no_depth_test": true,
+   "shading_mode": 0,
+   "transparency": 1
+  }
+ }
+]

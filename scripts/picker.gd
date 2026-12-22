@@ -43,6 +43,8 @@ var any_hold := 0.0
 var off_hold := 0.0
 var idle := 0.0
 var step := 0
+var asked := 0                # when Start was pressed
+var timing := ""
 var cool := 0.0
 var clock := 0.0
 
@@ -249,7 +251,15 @@ func _idle(delta: float, hit: Dictionary, up: Dictionary) -> void:
 
 
 # ---- loading the chosen table
+func note(text: String) -> void:
+	## Small print at the foot of every title screen: how long things took, in seconds.
+	timing = text
+	for c in cards:
+		c.ver.text = "BUILD %s   %s" % [Hud.BUILD, text]
+
+
 func play() -> void:
+	asked = Time.get_ticks_msec()
 	armed = false
 	state = LOADING
 	snd["target"].play()

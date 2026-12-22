@@ -37,6 +37,8 @@ var table_index := 0
 var view_mode := 0
 var switching := false
 var picker: Picker
+var seen := {}
+var prep_note := ""
 var opening := false          # a table is being built behind the menu
 var backbox: Backbox
 var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
@@ -156,12 +158,28 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		await picker.prepare()
+		if not args.has("noprep") and not args.has("inputtest") or args.has("prep"):
+			var t_prep := Time.get_ticks_msec()
+			var sh := Shaders.new()
+			add_child(sh)
+			var bar := ColorRect.new()
+			bar.color = Color(1.0, 0.58, 0.08)
+			card.add_child(bar)
+			await sh.build_all(vp, fancy, [TableView.BALL_SHADER, TableView.BAKE_SHADER, SlToys.DARK_SHADER], func(k: float):
+				bar.position = Vector2(-200, 440)
+				bar.size = Vector2(400.0 * k, 8))
+			t_prep = Time.get_ticks_msec() - t_prep
+			print("PREP %d ms, shader files %d" % [t_prep, _count_files("user://shader_cache")])
+			prep_note = "PREP %.1f" % (t_prep / 1000.0)
+			picker.note(prep_note)
 		if quiet or args.has("direct") or (args.has("inputtest") and args["inputtest"] not in ["menu", "worlds"]):
 			load_table(table_index)         # --direct: straight to one table, for testing
 		else:
 			switching = true
 			vp.disable_3d = true
 			picker.enter(table_index)
+			if args.has("loadtest"):
+				picker.play.call_deferred()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		card.queue_free()
@@ -253,6 +271,7 @@ func _on_picked(index: int) -> void:
 
 
 func _on_ready_to_play(index: int) -> void:
+	var T0 := Time.get_ticks_msec()
 	compact = backbox.linked      # known before the table goes up, so nothing is re-arranged after
 	if args.has("compact"):
 		compact = int(args["compact"]) != 0
@@ -264,6 +283,7 @@ func _on_ready_to_play(index: int) -> void:
 		await get_tree().process_frame               # let "GET READY" be seen first
 		opening = true
 		load_table(index)
+		var t_built := Time.get_ticks_msec()
 		opening = false
 		switching = true
 		_save_choice()
@@ -279,11 +299,34 @@ func _on_ready_to_play(index: int) -> void:
 		view.show_hidden(true)
 		await get_tree().process_frame
 		await get_tree().process_frame
+		if args.has("shaderlist"):
+			var own := {}
+			for e in view.static_parts + view.watched:
+				own[e[0]] = view._own_material(e[0], e[1])
+			Shaders.list(view, seen, own, view.find_children("*", "OmniLight3D", true, false))
 		view.show_hidden(false)
 		await get_tree().process_frame
 		await get_tree().process_frame
+		picker.note("%s   LOAD %.1f + %.1f + %.1f" % [prep_note, (T0 - picker.asked) / 1000.0,
+				(t_built - T0) / 1000.0, (Time.get_ticks_msec() - t_built) / 1000.0])
 	hud.show_attract(false)
 	vp.disable_3d = false
+	print("LOAD %s total %d ms, shader files %d" % [table_id_of(index), Time.get_ticks_msec() - T0, _count_files("user://shader_cache")])
+	if args.has("loadtest"):
+		if index + 1 < TABLES.size():
+			hud.visible = false
+			switching = true
+			picker.leave()
+			picker.enter(index + 1)
+			picker.play.call_deferred()
+		else:
+			if args.has("shaderlist"):
+				var fo := FileAccess.open(args["shaderlist"], FileAccess.WRITE)
+				fo.store_string(JSON.stringify(seen.values(), " "))
+				fo.close()
+				print("shader kinds: %d" % seen.size())
+			get_tree().quit()
+		return
 	picker.leave()
 	await get_tree().process_frame    # the table is on screen; now the voice, music and ball
 	switching = false

@@ -418,8 +418,7 @@ func bake() -> void:
 	bake_vp.msaa_3d = Viewport.MSAA_DISABLED
 	if bake_mat == null:
 		bake_mat = ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = BAKE_SHADER
+		var sh := Shaders.from(BAKE_SHADER)
 		bake_mat.shader = sh
 	bake_mat.set_shader_parameter("bake", bake_vp.get_texture())
 	for e in scenery:
@@ -606,6 +605,7 @@ func _environment(fancy: bool) -> void:
 	gi_light.light_energy = 1.15
 	gi_light.light_color = Color(1.0, 0.96, 0.9)
 	gi_light.shadow_enabled = false
+	gi_light.layers = 1 | L_SCENERY       # so it also lights the picture taken of the scenery
 	add_child(gi_light)
 
 	cam = Camera3D.new()
@@ -1164,8 +1164,7 @@ func _balls() -> void:
 	sm.radial_segments = 32      # the ball is the thing the eye follows, so it gets a round outline
 	sm.rings = 16
 	var bm := ShaderMaterial.new()
-	var bsh := Shader.new()
-	bsh.code = BALL_SHADER
+	var bsh := Shaders.from(BALL_SHADER)
 	bm.shader = bsh
 	bm.set_shader_parameter("field", _tex("playfield", "res://assets/art/playfield.jpg"))
 	# a small soft copy of the room: at the ball's size on screen the full picture is just speckle

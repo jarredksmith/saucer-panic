@@ -310,8 +310,7 @@ func _extras() -> void:
 	ship.visible = false
 	add_child(ship)
 	dark_mat = ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = DARK_SHADER
+	var sh := Shaders.from(DARK_SHADER)
 	dark_mat.shader = sh
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(40, 60)
