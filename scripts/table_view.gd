@@ -59,10 +59,11 @@ var bake_mat: ShaderMaterial
 var bake_vp: SubViewport
 var bake_cam: Camera3D
 var bake_serial := 0
+var bake_ss := 2
 const BAKE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-uniform sampler2D bake : source_color, filter_nearest;
+uniform sampler2D bake : source_color, filter_linear;
 uniform vec3 tint = vec3(1.0);
 uniform float flash = 0.0;
 void fragment() {
@@ -92,6 +93,46 @@ var sl_toys: SlToys           # Slingshot's animated models
 var ff_toys: FfToys           # Founding Fathers' animated models
 var bc_toys: BcToys           # Between the Cushions' animated models
 var ball_k := 1.0
+var ball_mat: ShaderMaterial
+# A polished steel ball. The lower half mirrors the artwork it is rolling over, the upper half
+# mirrors the room. It is two texture reads, less work than the standard lit metal it replaces.
+const BALL_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+uniform sampler2D field : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D room : source_color, filter_linear, repeat_enable;
+uniform vec3 tint = vec3(1.0);
+uniform float flash = 0.0;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * -VIEW);
+	vec3 d = reflect(v, n);
+	// the room, wrapped round the ball, greyed towards steel
+	vec2 ruv = vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
+	vec3 c = textureLod(room, ruv, 0.0).rgb;
+	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.5) * 0.9 + vec3(0.10, 0.11, 0.13);
+	c *= 0.45 + 0.75 * smoothstep(0.0, 0.9, d.y);
+	// the table under it: follow the reflection down to the playfield
+	float down = smoothstep(0.05, -0.10, d.y);
+	if (down > 0.0) {
+		vec2 hit = wp.xz + d.xz * (max(wp.y, 0.0) / max(-d.y, 0.08));
+		vec2 uv = vec2((hit.x + 10.0) / 20.0, hit.y / 40.0);
+		vec3 art = textureLod(field, uv, 2.5).rgb;
+		float near = smoothstep(0.05, 0.75, wp.y);         // darker where the ball meets the table
+		c = mix(c, art * (0.18 + 0.42 * near) + vec3(0.02), down);
+	}
+	// a dark horizon line is what makes a small round thing read as polished steel
+	c *= 1.0 - 0.6 * exp(-pow(d.y * 7.0, 2.0));
+	// the lamp over the table
+	float lamp = max(dot(d, normalize(vec3(-0.25, 0.9, 0.35))), 0.0);
+	c += vec3(1.0, 0.98, 0.93) * (pow(lamp, 60.0) * 0.8 + pow(lamp, 7.0) * 0.16);
+	ALBEDO = c * tint + c * flash;
+}
+"""
 var flip_len: Array[float] = []
 var weather_tint := Color(1, 1, 1)
 var weather_lum := 1.0
@@ -248,6 +289,11 @@ func _watch(delta: float) -> void:
 			bake()
 
 
+func settled() -> bool:
+	## The scenery has been found and its picture taken, and the table has been on screen a moment.
+	return watch_t > WATCH_SECS + 1.0 and not baking and bake_due < 0.0
+
+
 func bake() -> void:
 	## Takes the picture of the scenery. Called after building, and again whenever the camera,
 	## the picture size or the list of scenery changes. Nothing is hidden while it happens: the
@@ -271,12 +317,14 @@ func bake() -> void:
 	if bake_vp == null:
 		bake_vp = SubViewport.new()
 		bake_vp.world_3d = live.find_world_3d()
-		bake_vp.msaa_3d = Viewport.MSAA_4X
 		bake_cam = Camera3D.new()
 		bake_cam.cull_mask = L_SCENERY
 		bake_vp.add_child(bake_cam)
 		add_child(bake_vp)
-	bake_vp.size = live.size
+	# Drawn at twice the size: each screen pixel then reads the middle of a block of four, which
+	# smooths the artwork, the lettering and the chrome highlights as well as the edges.
+	bake_vp.size = live.size * bake_ss
+	bake_vp.msaa_3d = Viewport.MSAA_2X if bake_ss > 1 else Viewport.MSAA_4X
 	bake_cam.global_transform = cam.global_transform
 	bake_cam.projection = cam.projection
 	bake_cam.fov = cam.fov
@@ -290,13 +338,15 @@ func bake() -> void:
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree() or mine != bake_serial:
 		return
-	var tex := ImageTexture.create_from_image(bake_vp.get_texture().get_image())
+	# The picture stays where it was drawn. Copying it to main memory and back made the game
+	# hitch whenever it was retaken. The smoothing buffers are not needed again, so they go.
+	bake_vp.msaa_3d = Viewport.MSAA_DISABLED
 	if bake_mat == null:
 		bake_mat = ShaderMaterial.new()
 		var sh := Shader.new()
 		sh.code = BAKE_SHADER
 		bake_mat.shader = sh
-	bake_mat.set_shader_parameter("bake", tex)
+	bake_mat.set_shader_parameter("bake", bake_vp.get_texture())
 	for e in scenery:
 		if not is_instance_valid(e[0]) or (e.size() > 2 and e[2] != 1):
 			continue
@@ -1038,12 +1088,27 @@ func _balls() -> void:
 	sm.height = sm.radius * 2.0
 	sm.radial_segments = 32      # the ball is the thing the eye follows, so it gets a round outline
 	sm.rings = 16
-	var bm := _mat(Color(0.97, 0.97, 1.0), 1.0, 0.06)
+	var bm := ShaderMaterial.new()
+	var bsh := Shader.new()
+	bsh.code = BALL_SHADER
+	bm.shader = bsh
+	bm.set_shader_parameter("field", _tex("playfield", "res://assets/art/playfield.jpg"))
+	# a small soft copy of the room: at the ball's size on screen the full picture is just speckle
+	var room := _tex("env", "res://assets/art/env.jpg").get_image()
+	if room.is_compressed():
+		room.decompress()
+	room.clear_mipmaps()
+	room.resize(32, 16, Image.INTERPOLATE_LANCZOS)
+	bm.set_shader_parameter("room", ImageTexture.create_from_image(room))
+	ball_mat = bm
+	for toys in [ok_toys, lr_toys, bm_toys]:          # captive balls are the same steel
+		if toys and toys.cap_ball:
+			toys.cap_ball.material_override = bm
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1.7, 1.7)
 	var shm := _unshaded(Color(0, 0, 0), load("res://assets/art/shadow.png"))
 	shm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in range(6):
+	for i in range(8):
 		var b := _add(sm, bm)
 		b.visible = false
 		ball_nodes.append(b)
@@ -1251,6 +1316,8 @@ func update(phys: PinPhysics, delta: float, charge: float) -> void:
 		env.ambient_light_energy = 0.75 * lum
 		# general illumination flash
 		gi_light.light_energy = 1.15 * lum + 2.2 * gi_flash
+		ball_mat.set_shader_parameter("tint", Vector3(pf_col.r, pf_col.g, pf_col.b).lerp(Vector3(0.5, 0.48, 0.4), 0.6 * dark))
+		ball_mat.set_shader_parameter("flash", 0.5 * gi_flash)
 		if bake_mat:
 			bake_mat.set_shader_parameter("tint", Vector3(pf_col.r, pf_col.g, pf_col.b))
 			bake_mat.set_shader_parameter("flash", 0.5 * gi_flash)

@@ -276,8 +276,9 @@ func release(b: Ball, at: Vector2, v: Vector2) -> void:
 
 
 func step(dt: float) -> void:
-	var h := dt / SUBSTEPS
-	for _i in range(SUBSTEPS):
+	var n := maxi(1, roundi(dt * 60.0 * SUBSTEPS))      # always 480 a second, however long the frame
+	var h := dt / n
+	for _i in range(n):
 		_step_flippers(h)
 		for b in balls:
 			if b.state == FREE:

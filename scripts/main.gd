@@ -46,6 +46,8 @@ var lod := 6.0
 const QUALITY := [[4, 0.0], [4, 1.0], [2, 1.0], [0, 1.0]]
 var q_auto := true
 var q_level := 0
+var q_first := 0
+var q_id := "saucer"
 var q_t := 0.0
 var q_n := 0
 var q_slow := 0
@@ -72,11 +74,14 @@ func _ready() -> void:
 		for key in ["aa", "scale", "level"]:
 			if cf.has_section_key("display", key):
 				cf.erase_section_key("display", key)
+		if cf.has_section("quality"):
+			cf.erase_section("quality")
 		cf.save(SETTINGS)
 	q_auto = not cf.has_section_key("display", "aa")
 	# A Pi starts one step down (smoothing on, native render size); the larger render size is
 	# a 64% bigger job and is only used there when asked for with --scale=0.
-	q_level = clampi(int(cf.get_value("display", "level", 1 if on_pi else 0)), 0, QUALITY.size() - 1)
+	q_first = 1 if on_pi else 0
+	q_level = q_first
 	aa = int(cf.get_value("display", "aa", QUALITY[q_level][0]))
 	sharp = float(cf.get_value("display", "scale", QUALITY[q_level][1]))
 	# --bass=0..2 sets the strength of the subwoofer thumps (0 turns them off); remembered
@@ -158,6 +163,7 @@ func _ready() -> void:
 
 func load_table(index: int) -> void:
 	## Tears down the current table, if any, and builds another one.
+	var t_load := Time.get_ticks_msec()
 	table_index = posmod(index, TABLES.size())
 	for old in [game, view, hud]:
 		if old != null:
@@ -166,6 +172,7 @@ func load_table(index: int) -> void:
 	var table: Dictionary = JSON.parse_string(f.get_as_text())
 	phys = PinPhysics.new()
 	phys.setup(table)
+	_table_quality(String(table.get("id", "saucer")))
 	view = TableView.new()
 	view.view_mode = view_mode
 	vp.add_child(view)
@@ -186,6 +193,8 @@ func load_table(index: int) -> void:
 	game.view_change.connect(_on_view_change)
 	switching = false
 	_apply_compact()
+	if args.has("fps") or args.has("stats"):
+		print("table %d built in %d ms" % [table_index, Time.get_ticks_msec() - t_load])
 
 
 func _apply_compact() -> void:
@@ -246,13 +255,29 @@ func _set_aa() -> void:
 	vp.msaa_3d = Viewport.MSAA_4X if aa >= 4 else (Viewport.MSAA_2X if aa >= 2 else Viewport.MSAA_DISABLED)
 
 
+func _table_quality(id: String) -> void:
+	## Each table remembers its own picture quality, so one heavy table does not lower the rest.
+	q_id = id
+	if not q_auto:
+		return
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	q_level = clampi(int(cf.get_value("quality", id, q_first)), 0, QUALITY.size() - 1)
+	aa = QUALITY[q_level][0]
+	sharp = QUALITY[q_level][1]
+	q_slow = 0
+	q_settle = 6.0
+	_set_aa()
+	_layout()
+
+
 func _watch_speed(delta: float) -> void:
 	## Counts frames; if two four-second stretches in a row run well under the screen's rate,
 	## drops to the next quality step and remembers it.
 	if args.has("shot") or args.has("sim") or args.has("shots"):
 		return
-	if switching:
-		q_settle = 3.0
+	if switching or vp.disable_3d or (game.state != Game.PLAY and not args.has("fps")):
+		q_settle = 3.0            # only a table being played says how fast it draws
 		return
 	if q_settle > 0.0:
 		q_settle -= delta
@@ -301,7 +326,7 @@ func _watch_speed(delta: float) -> void:
 		q_settle = 3.0
 		var cf := ConfigFile.new()
 		cf.load(SETTINGS)
-		cf.set_value("display", "level", q_level)
+		cf.set_value("quality", q_id, q_level)
 		cf.save(SETTINGS)
 		print("picture quality lowered to step %d (aa=%d render=%s): %.0f fps was too slow" % [q_level, aa, vp.size, fps])
 
@@ -345,17 +370,42 @@ func _layout() -> void:
 		DisplayServer.screen_get_size(), win, rot, fill, vp.size, aa])
 
 
-func _physics_process(delta: float) -> void:
+const STEP_HZ := 480.0      # ball physics steps a second, whatever the frame rate
+var step_left := 0.0
+
+
+func _advance(delta: float) -> void:
+	## Moves the game on by exactly the time this frame covers, in one go. On a fixed 60-a-second
+	## clock, a machine drawing 45 frames a second showed some positions twice and skipped others,
+	## which looked like stutter, and the 3D parts were updated for frames nobody saw.
 	if args.has("sim") or args.has("shots") or switching or game == null:
 		return
+	if args.has("inputtest") or args.has("shot"):
+		delta = 1.0 / 60.0                    # tests and pictures always run at the same pace
 	if args.has("inputtest"):
 		_input_test()
-	game.tick(delta)
+	step_left += minf(delta, 0.1) * STEP_HZ   # after a long hitch, carry on rather than leap ahead
+	# round to the nearest whole step (not down), so a steady 60 is always 8 steps and never 7 then 9
+	var steps := roundi(step_left)
+	if steps < 1:
+		return
+	step_left -= steps
+	game.tick(steps / STEP_HZ)
+
+
+func _rest_3d() -> void:
+	## The title picture and the menu pages cover the whole table, so the table is not drawn
+	## behind them. It is given a few seconds first, to take its picture of the scenery.
+	var covered: bool = hud.attract.visible or hud.guide.visible or hud.setup.visible or hud.entry.visible
+	vp.disable_3d = covered and view.settled() and not args.has("bench") and not args.has("parts")
 
 
 func _process(_delta: float) -> void:
 	if game == null:          # still on the loading picture
 		return
+	_advance(_delta)
+	if not switching and is_instance_valid(view) and is_instance_valid(hud):
+		_rest_3d()
 	frames += 1
 	if args.has("bench"):
 		_bench(_delta)
@@ -373,7 +423,7 @@ func _process(_delta: float) -> void:
 			compact = want
 			_apply_compact()
 	if args.has("shot"):
-		if args.has("play") and frames == 5:
+		if args.has("play") and frames == maxi(5, int(args["play"])):      # --play=FRAME starts later
 			game.bot = true
 		if args.has("ok") and frames == 8 and game.rules:
 			game.rules.debug(String(args["ok"]))
@@ -404,6 +454,12 @@ func _process(_delta: float) -> void:
 			game.x2_time = 20.0
 			view.set_blackout(true)
 		if frames == wait:
+			if args.has("stats"):       # --stats: what this frame cost to draw
+				print("stats: table %d  draw calls %d, triangles %d, objects %d, video memory %.0f MB" % [table_index,
+					int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+					int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+					int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+					Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(args["shot"])
 			get_tree().quit()

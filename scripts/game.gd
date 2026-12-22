@@ -146,6 +146,7 @@ func init(t: Dictionary, p: PinPhysics, v: TableView, h: Hud) -> void:
 		var pl := AudioStreamPlayer.new()
 		pl.stream = load(path)
 		pl.volume_db = -4.0
+		pl.max_polyphony = 3 if n in ["bumper", "sling", "target", "flipper", "spinner", "drop", "lane"] else 1   # quick hits overlap instead of cutting each other off
 		add_child(pl)
 		sfx[n] = pl
 	# sub-bass layer for a subwoofer: a low thump under the mechanical hits
