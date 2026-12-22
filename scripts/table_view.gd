@@ -418,7 +418,7 @@ func bake() -> void:
 		bake_cam.cull_mask = L_SCENERY
 		bake_vp.add_child(bake_cam)
 		add_child(bake_vp)
-	# Drawn at twice the size: each screen pixel then reads the middle of a block of four, which
+	# Where there is memory for it (not on a Pi, see main.gd) it is drawn at twice the size: each screen pixel then reads the middle of a block of four, which
 	# smooths the artwork, the lettering and the chrome highlights as well as the edges.
 	bake_vp.size = live.size * bake_ss
 	bake_vp.msaa_3d = Viewport.MSAA_2X if bake_ss > 1 else Viewport.MSAA_4X

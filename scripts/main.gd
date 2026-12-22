@@ -39,6 +39,7 @@ var switching := false
 var picker: Picker
 var seen := {}
 var prep_note := ""
+var bake_ss := 2
 var opening := false          # a table is being built behind the menu
 var backbox: Backbox
 var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
@@ -85,6 +86,9 @@ func _ready() -> void:
 	# A Pi starts one step down (smoothing on, native render size); the larger render size is
 	# a 64% bigger job and is only used there when asked for with --scale=0.
 	q_first = 1 if on_pi else 0
+	# The scenery picture at twice the size needs about 94 MB of graphics memory for a moment,
+	# against 24 MB at normal size. A 1 GB Pi took nine seconds over it. --ss=2 forces it.
+	bake_ss = int(args.get("ss", "1" if on_pi else "2"))
 	q_level = q_first
 	aa = int(cf.get_value("display", "aa", QUALITY[q_level][0]))
 	sharp = float(cf.get_value("display", "scale", QUALITY[q_level][1]))
@@ -220,6 +224,7 @@ func load_table(index: int) -> void:
 	view.nomodels = args.has("nomodels")
 	view.bake_on = not args.has("nobake")
 	view.hold_bake = opening
+	view.bake_ss = bake_ss
 	view.build(table, fancy)
 	if args.has("tris"):
 		_tally.call_deferred()
@@ -303,18 +308,22 @@ func _on_ready_to_play(index: int) -> void:
 				own[e[0]] = view._own_material(e[0], e[1])
 			Shaders.list(view, seen, own, view.find_children("*", "OmniLight3D", true, false))
 		view.show_hidden(false)
+		stamp.get_texture().get_image()          # waits for the graphics chip, so the times below are honest
 		stamp.queue_free()
 		var t_warm := Time.get_ticks_msec()
 		view.get_ready(phys)
+		var t_toys := Time.get_ticks_msec()
 		for i in range(60):
 			await get_tree().process_frame
 			if not view.baking:
 				break
+		var t_pic := Time.get_ticks_msec()
 		vp.disable_3d = false
 		await get_tree().process_frame
 		await get_tree().process_frame
-		picker.note("%s   LOAD %.1f + %.1f + %.1f + %.1f" % [prep_note, (T0 - picker.asked) / 1000.0,
-				(t_built - T0) / 1000.0, (t_warm - t_built) / 1000.0, (Time.get_ticks_msec() - t_warm) / 1000.0])
+		picker.note("%s   LOAD %.1f + %.1f + %.1f\nTOYS %.1f   PICTURE %.1f   SHOW %.1f   %s" % [prep_note, (T0 - picker.asked) / 1000.0,
+				(t_built - T0) / 1000.0, (t_warm - t_built) / 1000.0, (t_toys - t_warm) / 1000.0, (t_pic - t_toys) / 1000.0,
+				(Time.get_ticks_msec() - t_pic) / 1000.0, _memory()])
 		if args.has("loadtest"):
 			print("LOAD    %s pictures %d" % [picker.timing, view.bake_serial])
 	hud.show_attract(false)
@@ -1065,3 +1074,18 @@ func _count_files(dir: String) -> int:
 	for d in DirAccess.get_directories_at(dir):
 		n += _count_files(dir + "/" + d)
 	return n
+
+
+func _memory() -> String:
+	## Megabytes of memory still free, and how much has spilled onto the memory card.
+	var kb := {}
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	if f == null:
+		return ""
+	while true:
+		var line := f.get_line()
+		if line == "":
+			break
+		var parts := line.split(":")
+		kb[parts[0]] = int(parts[1].replace("kB", "").strip_edges())
+	return "FREE %d   SWAP %d" % [int(kb.get("MemAvailable", 0)) / 1024, (int(kb.get("SwapTotal", 0)) - int(kb.get("SwapFree", 0))) / 1024]
