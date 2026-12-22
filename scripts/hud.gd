@@ -49,7 +49,8 @@ func _label(parent: Node, font: Font, size: int, col: Color, rect: Rect2, align 
 	return l
 
 
-func build(table: Dictionary = {}) -> void:
+func build(table: Dictionary = {}, card := false) -> void:
+	## With card on, only the title screen is made, for flipping through the tables.
 	var th: Dictionary = table.get("theme", {})
 	var title: Array = table.get("title", ["SAUCER", "PANIC!"])
 	var tcol := Color(1.0, 0.88, 0.2)
@@ -127,6 +128,9 @@ func build(table: Dictionary = {}) -> void:
 	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
 	hint.text = "HOLD START 3 SEC: RULES AND SCORES\nHOLD LAUNCH 3 SEC (OR M): BUTTON SETUP"
 	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 648, W - 80, 28))
+
+	if card:
+		return
 
 	# button setup screen
 	setup = Control.new()

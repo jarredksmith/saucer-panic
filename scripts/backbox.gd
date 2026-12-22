@@ -21,6 +21,16 @@ func _ready() -> void:
 	udp.set_dest_address("127.0.0.1", PORT)
 
 
+func show_table(delta: float, table_index: int, high: int) -> void:
+	## While flipping through the tables: this table's picture, on its title screen.
+	resend -= delta
+	var line := "S,%d,%d,0,1,1,%d" % [table_index, Game.ATTRACT, high]
+	if line != last_line or resend <= 0.0:
+		last_line = line
+		resend = 1.0
+		udp.put_packet((line + "\n").to_utf8_buffer())
+
+
 func update(delta: float, table_index: int, game: Game, hud: Hud) -> void:
 	# the bridge answers each packet with "1" (display plugged in) or "0"
 	quiet += delta
