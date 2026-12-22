@@ -82,6 +82,7 @@ func setup(game: Game) -> void:
 	well = Vector2(g.table["sl"]["well"][0], g.table["sl"]["well"][1])
 	while g.drops.size() < 4:
 		g.drops.append(false)
+	Disk.wait()
 	var cf := ConfigFile.new()
 	if cf.load(BOOK_PATH) == OK:
 		if bool(cf.get_value("run", "second_system", false)):
@@ -211,7 +212,7 @@ func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("run", "second_system", system == 2)
 	cf.set_value("run", "world", saved_world)
-	cf.save(BOOK_PATH)
+	Disk.save(cf, BOOK_PATH)
 
 
 func _enter(i: int, announce := true) -> void:

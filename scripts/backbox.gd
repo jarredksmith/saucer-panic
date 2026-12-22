@@ -21,8 +21,20 @@ func _ready() -> void:
 	udp.set_dest_address("127.0.0.1", PORT)
 
 
+func _listen(delta: float) -> void:
+	# the bridge answers each packet with "1" (display plugged in) or "0"
+	quiet += delta
+	while udp.get_available_packet_count() > 0:
+		var reply := udp.get_packet()
+		linked = reply.size() > 0 and reply[0] == 49
+		quiet = 0.0
+	if quiet > 4.0:
+		linked = false
+
+
 func show_table(delta: float, table_index: int, high: int) -> void:
 	## While flipping through the tables: this table's picture, on its title screen.
+	_listen(delta)
 	resend -= delta
 	var line := "S,%d,%d,0,1,1,%d" % [table_index, Game.ATTRACT, high]
 	if line != last_line or resend <= 0.0:
@@ -32,14 +44,7 @@ func show_table(delta: float, table_index: int, high: int) -> void:
 
 
 func update(delta: float, table_index: int, game: Game, hud: Hud) -> void:
-	# the bridge answers each packet with "1" (display plugged in) or "0"
-	quiet += delta
-	while udp.get_available_packet_count() > 0:
-		var reply := udp.get_packet()
-		linked = reply.size() > 0 and reply[0] == 49
-		quiet = 0.0
-	if quiet > 4.0:
-		linked = false
+	_listen(delta)
 	if game == null or hud == null:
 		return
 	# the backbox knows four states; the guide counts as the title screen, initials as game over

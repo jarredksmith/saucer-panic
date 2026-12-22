@@ -88,6 +88,7 @@ func setup(game: Game) -> void:
 	toys = g.view.bm_toys
 	for f in g.phys.flippers:
 		base_len.append(f.length)
+	Disk.wait()
 	var cf := ConfigFile.new()
 	if cf.load(BOOK_PATH) == OK:
 		for k in cf.get_value("book", "found", []):
@@ -445,7 +446,7 @@ func _mix() -> void:
 		var cf := ConfigFile.new()
 		cf.set_value("book", "found", book.keys())
 		if not g.bot:
-			cf.save(BOOK_PATH)
+			Disk.save(cf, BOOK_PATH)
 		g._count("bm:new_recipe")
 	var side := randi() % SIDE.size()
 	g.hud.message(String(r[0]), ("NEW RECIPE  %d OF 20 FOUND" % book.size()) if fresh else ("SIDE EFFECT: " + SIDE[side]), 3.2)

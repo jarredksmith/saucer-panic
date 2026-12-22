@@ -60,6 +60,12 @@ var bake_vp: SubViewport
 var bake_cam: Camera3D
 var bake_serial := 0
 var bake_ss := 2
+var calm := true              # no ball is moving, so a short pause would not be noticed
+var movers := {}
+var unhidden: Array = []
+var sparked: Array = []
+var found: Array = []         # parts taken for scenery that turned out to move
+var hold_bake := false        # the first picture is taken by get_ready() instead
 const BAKE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -171,7 +177,8 @@ func build(t: Dictionary, fancy: bool) -> void:
 		_cheapen(self)
 	_slim(self)
 	_watch_setup.call_deferred()
-	bake.call_deferred()
+	if not hold_bake:
+		bake.call_deferred()
 
 
 func _collect_static(node: Node) -> void:
@@ -215,18 +222,23 @@ func _watch_setup() -> void:
 	for e in static_parts:
 		known[e[0]] = true
 	var moving := {}
-	for group in [ball_nodes, shadow_nodes, flipper_nodes, bumper_caps, bumper_glows, drop_nodes, ball_glows,
+	for group in [ball_nodes, shadow_nodes, flipper_nodes, stand_nodes.values(), sling_nodes.values(), bumper_caps, bumper_glows, drop_nodes, ball_glows,
 			[spinner, plunger, saucer, beam, mover_node, toy_sign]]:
 		for n in group:
 			if n:
 				moving[n] = true
 	watched = []
+	movers = _known_movers(String(table.get("id", "saucer")))
 	_watch_collect(self, known, moving)
 	watch_t = 0.0
 
 
 func _watch_collect(node: Node, known: Dictionary, moving: Dictionary) -> void:
 	if moving.has(node) or node == bake_vp:
+		return
+	if movers.has(_key(node)):
+		for c in node.get_children():
+			_watch_collect(c, known, moving)
 		return
 	if node is MeshInstance3D and not known.has(node) and node.skin == null and node.is_visible_in_tree():
 		var m := _own_material(node, node.material_override)
@@ -240,6 +252,26 @@ func _watch_collect(node: Node, known: Dictionary, moving: Dictionary) -> void:
 				watched.append([node, node.material_override, 0, node.global_transform, true, m.albedo_color, m.emission * m.emission_energy_multiplier, m])
 	for c in node.get_children():
 		_watch_collect(c, known, moving)
+
+
+func _key(node: Node) -> String:
+	## A part's place in the table, which is the same every time the table is built.
+	var out := ""
+	while node != null and node != self:
+		out = "%d/%s" % [node.get_index(), out]
+		node = node.get_parent()
+	return out
+
+
+static func _known_movers(id: String) -> Dictionary:
+	## Toy parts that stand still at first and move later. tools/find_movers.py finds them by
+	## playing every table, so the game never has to find out in the middle of a ball.
+	var out := {}
+	var all = JSON.parse_string(FileAccess.get_file_as_string("res://assets/movers.json")) if FileAccess.file_exists("res://assets/movers.json") else null
+	if all is Dictionary:
+		for k in all.get(id, []):
+			out[k] = true
+	return out
 
 
 func _changed(e: Array) -> bool:
@@ -264,6 +296,7 @@ func _watch(delta: float) -> void:
 			continue
 		if _changed(e):
 			if e[2] == 1:
+				found.append(_key(e[0]))
 				e[0].material_override = e[1]
 				e[0].layers = 1
 				bake_due = 0.25 if bake_due < 0.0 else bake_due
@@ -283,10 +316,52 @@ func _watch(delta: float) -> void:
 	if bake_due >= 0.0:
 		bake_due -= delta
 		# never retake the picture while the lights are out: it needs them at their normal level
-		if bake_due < 0.0 and (dark > 0.05 or flicker > 0.05 or baking):
+		# nor while a ball is moving, because retaking it holds up the screen for a moment
+		if bake_due < 0.0 and (not calm or dark > 0.05 or flicker > 0.05 or baking):
 			bake_due = 0.1
 		elif bake_due < 0.0:
 			bake()
+
+
+func get_ready(phys: PinPhysics) -> void:
+	## Behind the title: lets a few seconds pass for the toys, to see which parts never move, so
+	## the one picture of the scenery has everything in it and none is taken once play begins.
+	for i in range(32):
+		update(phys, 0.1, 0.0)
+	if not baking and bake_serial == 0:
+		bake()
+
+
+func show_hidden(on: bool) -> void:
+	## Draws, once, every part that starts out hidden (glows, sparks, props). The first time a
+	## material is drawn the graphics chip has to prepare for it, and that is a pause; done here,
+	## behind the title, it does not happen when the part first appears in play.
+	if on:
+		unhidden.clear()
+		_unhide(self)
+	else:
+		for n in unhidden:
+			if is_instance_valid(n):
+				n.visible = false
+		for p in sparked:
+			if is_instance_valid(p):
+				p.restart()               # clears what it threw out
+				p.emitting = false
+		unhidden.clear()
+		sparked.clear()
+
+
+func _unhide(node: Node) -> void:
+	if node == bake_vp:
+		return
+	if node is Node3D and not node.visible:
+		node.visible = true
+		unhidden.append(node)
+	if node is CPUParticles3D and not node.emitting:
+		node.emitting = true
+		sparked.append(node)
+	for c in node.get_children():
+		_unhide(c)
 
 
 func settled() -> bool:

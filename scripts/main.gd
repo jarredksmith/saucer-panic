@@ -37,6 +37,7 @@ var table_index := 0
 var view_mode := 0
 var switching := false
 var picker: Picker
+var opening := false          # a table is being built behind the menu
 var backbox: Backbox
 var aa := 4             # MSAA samples for the 3D picture: 0, 2 or 4
 var sharp := 0.0        # render scale; 0 picks it from the screen so the picture is never enlarged
@@ -155,7 +156,7 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		await picker.prepare()
-		if quiet or args.has("direct") or (args.has("inputtest") and args["inputtest"] != "menu"):
+		if quiet or args.has("direct") or (args.has("inputtest") and args["inputtest"] not in ["menu", "worlds"]):
 			load_table(table_index)         # --direct: straight to one table, for testing
 		else:
 			switching = true
@@ -181,6 +182,7 @@ func _drop_table() -> void:
 	view = null
 	hud = null
 	picker.built = -1
+	picker.table_files = {}
 
 
 func load_table(index: int) -> void:
@@ -199,6 +201,7 @@ func load_table(index: int) -> void:
 	view.lite = args.has("lite")
 	view.nomodels = args.has("nomodels")
 	view.bake_on = not args.has("nobake")
+	view.hold_bake = opening
 	view.build(table, fancy)
 	if args.has("tris"):
 		_tally.call_deferred()
@@ -250,20 +253,40 @@ func _on_picked(index: int) -> void:
 
 
 func _on_ready_to_play(index: int) -> void:
+	compact = backbox.linked      # known before the table goes up, so nothing is re-arranged after
+	if args.has("compact"):
+		compact = int(args["compact"]) != 0
 	if index == picker.built and game != null:       # played last, and still here
-		switching = false
+		if hud.compact != compact:
+			_apply_compact()
 		hud.visible = true
 	else:
+		await get_tree().process_frame               # let "GET READY" be seen first
+		opening = true
 		load_table(index)
-		_save_choice()
-		# The first few times a table is drawn are slow. The title stays up over them.
+		opening = false
 		switching = true
+		_save_choice()
+		game.hush()
+		# Drawing a table for the first time is slow. The title stays up until that is over.
 		vp.disable_3d = false
-		for i in range(6):
+		await get_tree().process_frame
+		view.get_ready(phys)
+		for i in range(60):
 			await get_tree().process_frame
-		switching = false
-	picker.leave()
+			if i >= 3 and not view.baking:
+				break
+		view.show_hidden(true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		view.show_hidden(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	hud.show_attract(false)
 	vp.disable_3d = false
+	picker.leave()
+	await get_tree().process_frame    # the table is on screen; now the voice, music and ball
+	switching = false
 	game._load_save()             # the buttons may have been set up again in the menu
 	game.start_game()
 
@@ -564,6 +587,8 @@ func _simulate(seconds: float) -> void:
 	var max_balls := 0
 	var t0 := Time.get_ticks_msec()
 	var prev_state := game.state
+	if args.has("movers"):            # --movers: also find which parts move (tools/find_movers.py)
+		view._watch_setup()
 	var forced := false
 	var quits := 0
 	for i in range(steps):
@@ -592,6 +617,8 @@ func _simulate(seconds: float) -> void:
 	var ms := Time.get_ticks_msec() - t0
 	print("SIM table %d, %ds in %dms (%.1fx realtime)" % [table_index, int(seconds), ms, seconds * 1000.0 / maxf(ms, 1)])
 	print("games=%d best=%d avg=%d max_balls=%d" % [games, best, total / maxi(games, 1), max_balls])
+	if args.has("movers"):
+		print("MOVERS %s %s" % [table_id_of(table_index), ",".join(PackedStringArray(view.found))])
 	var keys := game.stats.keys()
 	keys.sort()
 	for k in keys:
@@ -929,6 +956,10 @@ func _input_test() -> void:
 				730: ["+flip_l"], 733: ["-flip_l"], 736: ["p", "+start"], 739: ["-start"], 745: ["p", "quit"],
 				760: ["+flip_r"], 763: ["-flip_r"], 770: ["+start"], 773: ["-start"], 776: ["p", "+flip_r"], 779: ["-flip_r"], 790: ["p"],
 				800: ["+start"], 803: ["-start"], 1200: ["p"]}
+	elif mode == "worlds":
+		# from the menu into a table, then through its special modes: nothing should be read from
+		# the card, and no shader built, once the ball is in play
+		plan = {10: ["+start"], 13: ["-start"], 460: ["cost", "ok w1"], 580: ["cost", "ok w5"], 700: ["cost", "ok w8"], 820: ["cost", "ok flare"], 940: ["cost", "ok wizard"], 1100: ["cost"]}
 	for step in plan.get(it_f, []):
 		var a := String(step)
 		if a == "?":
@@ -938,6 +969,17 @@ func _input_test() -> void:
 			print("menu f=%d showing=%s table=%d menu=%d built=%d game=%s frame=%.0f ms" % [it_f, picker.active, picker.index, picker.state, picker.built,
 					str(game.state) if game else "none", worst])
 			worst = 0.0
+			if game and game.voice.stream:
+				print("  voice: %s playing=%s" % [game.voice.stream.resource_path.get_file(), game.voice.playing])
+		elif a.begins_with("ok "):
+			game.bot = true
+			game.rules.debug(a.substr(3))
+		elif a == "cost":
+			var missing := []
+			for path in picker.files_for(picker.index):
+				if not ResourceLoader.has_cached(path):
+					missing.append(path)
+			print("worlds table=%d/%d kept=%d f=%d game=%s redraws=%d not in memory=%s shaders=%d" % [table_index, picker.index, picker.table_files.size(), it_f, str(game.state) if game else "none", view.bake_serial if view else 0, str(missing), _count_files("user://shader_cache")])
 		elif a == "setup":
 			picker.begin_setup()
 		elif a == "skip":
@@ -959,5 +1001,16 @@ func _input_test() -> void:
 			Input.action_press(a.substr(1))
 		else:
 			Input.action_release(a.substr(1))
-	if it_f > (1200 if mode == "menu" else 600):
+	if it_f > (1200 if mode == "menu" or mode == "worlds" else 600):
 		get_tree().quit()
+
+
+func table_id_of(i: int) -> String:
+	return String(picker.info[i].get("id", "saucer"))
+
+
+func _count_files(dir: String) -> int:
+	var n := DirAccess.get_files_at(dir).size()
+	for d in DirAccess.get_directories_at(dir):
+		n += _count_files(dir + "/" + d)
+	return n

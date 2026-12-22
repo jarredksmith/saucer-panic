@@ -223,6 +223,24 @@ func play(n: String) -> void:
 		sub[low].play()
 
 
+func _ball_waiting() -> bool:
+	## Nothing is moving: the only ball, if there is one, is sitting on the plunger.
+	if phys.balls.size() > 1 or multiball:
+		return false
+	for b in phys.balls:
+		if b.vel.length() > 0.5 or b != phys.lane_ball():
+			return false
+	return true
+
+
+func hush() -> void:
+	## Stops anything that started playing while the table was being put together.
+	for c in get_children():
+		if c is AudioStreamPlayer:
+			c.stop()
+	voice_cool.clear()
+
+
 func say(key: String, cooldown := 0.0) -> void:
 	## Plays a voice line if the table has one for this moment.
 	if bot or not voice_lines.has(key):
@@ -248,6 +266,7 @@ func tx2(key: String, top: String, bottom: String) -> Array:
 
 # ------------------------------------------------------------------ save data
 func _load_save() -> void:
+	Disk.wait()
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) != OK:
 		return
@@ -268,6 +287,7 @@ func _load_save() -> void:
 
 
 func _save() -> void:
+	Disk.wait()
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
 	cf.set_value("scores", "high_" + table_id, high_score)
@@ -275,7 +295,7 @@ func _save() -> void:
 	cf.set_value("board", "last_initials", last_initials)
 	cf.set_value("career", table_id, career)
 	cf.set_value("input", "map", setup_map)
-	cf.save(SAVE_PATH)
+	Disk.save(cf, SAVE_PATH)
 
 
 func _apply_map() -> void:
@@ -506,6 +526,7 @@ func _count(key: String) -> void:
 func tick(dt: float) -> void:
 	state_time += dt
 	hud.tick(dt)
+	view.calm = state != PLAY or _ball_waiting()
 	if state == SETUP:
 		setup_cool = maxf(0.0, setup_cool - dt)
 		view.update(phys, dt, 0.0)
@@ -788,6 +809,7 @@ func quit_game() -> void:
 	x2_time = 0.0
 	if rules:
 		rules.new_game()
+		voice.stop()                  # some tables greet you when they are reset; not on the way out
 	last_score = score
 	play("drain")
 	_enter_attract()

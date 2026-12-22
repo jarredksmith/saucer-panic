@@ -31,6 +31,7 @@ var quiet := 0.0
 var queue: Array = []
 var flying := {}              # path -> true while it is being read
 var kept := {}                # the coming table's files, held until it is built
+var table_files := {}         # every file of the table that is built
 var total := 0
 
 var down := {}
@@ -81,6 +82,10 @@ func prepare() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		c.visible = false
+	# messages shrink to fit, so they use many sizes of the same letters: make them all now
+	var f: FontFile = load("res://assets/fonts/PressStart2P.ttf")
+	for size in range(9, 21):
+		f.render_range(0, Vector2i(size, 0), 32, 90)
 	extra = Hud.new()
 	extra.layer = 11
 	vp.add_child(extra)
@@ -114,10 +119,13 @@ func enter(i: int) -> void:
 
 
 func leave() -> void:
-	## A table takes over the screen. It holds its own files now, so these can go.
+	## A table takes over the screen. Its files stay in memory for as long as it does, because
+	## some of them (other planets, other music) are only wanted later, in the middle of play.
 	active = false
 	state = IDLE
-	kept.clear()
+	if not kept.is_empty():
+		table_files = kept
+		kept = {}
 	queue.clear()
 	extra.visible = false
 	cards[index].visible = false
@@ -261,6 +269,7 @@ func _loading() -> void:
 	c.press_lbl.text = "LOADING %d%%" % mini(99, int(100.0 * kept.size() / total))
 	if queue.is_empty() and flying.is_empty():
 		state = ARRIVING          # the table is being put together; nothing to press until it is up
+		c.press_lbl.text = "GET READY"
 		ready_to_play.emit(index)
 
 
