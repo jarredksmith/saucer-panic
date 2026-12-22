@@ -326,6 +326,7 @@ func _watch(delta: float) -> void:
 func get_ready(phys: PinPhysics) -> void:
 	## Behind the title: lets a few seconds pass for the toys, to see which parts never move, so
 	## the one picture of the scenery has everything in it and none is taken once play begins.
+	hold_bake = false
 	for i in range(32):
 		update(phys, 0.1, 0.0)
 	if not baking and bake_serial == 0:
@@ -369,11 +370,32 @@ func settled() -> bool:
 	return watch_t > WATCH_SECS + 1.0 and not baking and bake_due < 0.0
 
 
+func small_picture(msaa: Viewport.MSAA) -> SubViewport:
+	## A tiny second view of the table, for getting the graphics chip ready cheaply.
+	var v := SubViewport.new()
+	v.size = Vector2i(64, 110)
+	v.msaa_3d = msaa
+	v.world_3d = get_viewport().find_world_3d()
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var c := Camera3D.new()
+	v.add_child(c)
+	add_child(v)
+	c.global_transform = cam.global_transform
+	c.projection = cam.projection
+	c.fov = cam.fov
+	c.size = cam.size
+	c.near = cam.near
+	c.far = cam.far
+	c.keep_aspect = cam.keep_aspect
+	c.current = true
+	return v
+
+
 func bake() -> void:
 	## Takes the picture of the scenery. Called after building, and again whenever the camera,
 	## the picture size or the list of scenery changes. Nothing is hidden while it happens: the
 	## picture camera only looks at the scenery layer.
-	if not bake_on or not is_inside_tree():
+	if not bake_on or hold_bake or not is_inside_tree():
 		return
 	bake_serial += 1
 	var mine := bake_serial

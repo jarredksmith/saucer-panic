@@ -288,14 +288,12 @@ func _on_ready_to_play(index: int) -> void:
 		switching = true
 		_save_choice()
 		game.hush()
-		# Drawing a table for the first time is slow. The title stays up until that is over.
-		vp.disable_3d = false
+		# Drawing a table for the first time is slow, so it is done behind the title. Everything
+		# is first drawn into a picture the size of a stamp, which gets the graphics chip ready
+		# without filling a screen nobody sees. Then the one full picture of the scenery is taken.
+		vp.disable_3d = true
+		var stamp := view.small_picture(vp.msaa_3d)
 		await get_tree().process_frame
-		view.get_ready(phys)
-		for i in range(60):
-			await get_tree().process_frame
-			if i >= 3 and not view.baking:
-				break
 		view.show_hidden(true)
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -305,10 +303,20 @@ func _on_ready_to_play(index: int) -> void:
 				own[e[0]] = view._own_material(e[0], e[1])
 			Shaders.list(view, seen, own, view.find_children("*", "OmniLight3D", true, false))
 		view.show_hidden(false)
+		stamp.queue_free()
+		var t_warm := Time.get_ticks_msec()
+		view.get_ready(phys)
+		for i in range(60):
+			await get_tree().process_frame
+			if not view.baking:
+				break
+		vp.disable_3d = false
 		await get_tree().process_frame
 		await get_tree().process_frame
-		picker.note("%s   LOAD %.1f + %.1f + %.1f" % [prep_note, (T0 - picker.asked) / 1000.0,
-				(t_built - T0) / 1000.0, (Time.get_ticks_msec() - t_built) / 1000.0])
+		picker.note("%s   LOAD %.1f + %.1f + %.1f + %.1f" % [prep_note, (T0 - picker.asked) / 1000.0,
+				(t_built - T0) / 1000.0, (t_warm - t_built) / 1000.0, (Time.get_ticks_msec() - t_warm) / 1000.0])
+		if args.has("loadtest"):
+			print("LOAD    %s pictures %d" % [picker.timing, view.bake_serial])
 	hud.show_attract(false)
 	vp.disable_3d = false
 	print("LOAD %s total %d ms, shader files %d" % [table_id_of(index), Time.get_ticks_msec() - T0, _count_files("user://shader_cache")])

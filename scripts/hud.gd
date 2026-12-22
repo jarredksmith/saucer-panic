@@ -5,7 +5,7 @@ extends CanvasLayer
 const W := 600
 const H := 1024
 const DMD_H := 96
-const BUILD := "DEC 22 D"      # shown small on the title screen, to tell which version is running
+const BUILD := "DEC 22 E"      # shown small on the title screen, to tell which version is running
 const AMBER := Color(1.0, 0.58, 0.08)
 
 var dmd_font: Font

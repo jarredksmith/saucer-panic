@@ -130,7 +130,6 @@ func build_all(vp: SubViewport, fancy: bool, codes: Array, progress: Callable) -
 		node.global_position = at
 		progress.call(float(i) / total)
 		await get_tree().process_frame
-		await get_tree().process_frame
 		node.queue_free()
 	progress.call(1.0)
 	stage.queue_free()
