@@ -5,6 +5,7 @@ extends CanvasLayer
 const W := 600
 const H := 1024
 const DMD_H := 96
+const BUILD := "DEC 22 B"      # shown small on the title screen, to tell which version is running
 const AMBER := Color(1.0, 0.58, 0.08)
 
 var dmd_font: Font
@@ -127,6 +128,8 @@ func build(table: Dictionary = {}, card := false) -> void:
 	last_lbl = _label(attract, dmd_font, 12, Color(0.9, 0.9, 0.9), Rect2(40, 904, W - 80, 26))
 	var hint := _label(attract, dmd_font, 9, Color(0.75, 0.75, 0.75), Rect2(40, 940, W - 80, 40))
 	hint.text = "HOLD START 3 SEC: RULES AND SCORES\nHOLD LAUNCH 3 SEC (OR M): BUTTON SETUP"
+	var ver := _label(attract, dmd_font, 7, Color(0.5, 0.5, 0.5), Rect2(40, 980, W - 80, 12))
+	ver.text = "BUILD " + BUILD
 	pick_lbl = _label(attract, dmd_font, 11, Color(1.0, 0.9, 0.5), Rect2(40, 648, W - 80, 28))
 
 	if card:

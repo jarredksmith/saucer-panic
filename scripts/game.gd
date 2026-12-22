@@ -749,15 +749,20 @@ func _off_check(dt: float) -> bool:
 
 
 func power_off() -> void:
+	if not system_off(get_tree()):
+		off_hold = 0.0
+		hud.message("SHUT DOWN", "ONLY WORKS ON THE CABINET", 2.0)
+
+
+static func system_off(tree: SceneTree) -> bool:
 	# only ever powers off a Raspberry Pi, never a desktop the game is being tried on
 	var model := FileAccess.open("/proc/device-tree/model", FileAccess.READ)
 	if model == null or not model.get_as_text().contains("Raspberry Pi"):
 		print("power off requested (ignored: not a Raspberry Pi)")
-		off_hold = 0.0
-		hud.message("SHUT DOWN", "ONLY WORKS ON THE CABINET", 2.0)
-		return
+		return false
 	OS.create_process("sh", ["-c", "sleep 1; systemctl poweroff || sudo -n poweroff"])
-	get_tree().create_timer(0.6).timeout.connect(get_tree().quit)
+	tree.create_timer(0.6).timeout.connect(tree.quit)
+	return true
 
 
 func _quit_check(dt: float) -> void:
@@ -1293,10 +1298,13 @@ func _setup_prompt() -> void:
 		_save()
 		_enter_attract()
 		return
-	var s: Array = SETUP_STEPS[setup_step]
-	hud.show_setup(true, "PRESS THE BUTTON FOR\n\n%s\n\n\n(%d OF %d)\n\nESC OR WAIT 10 SEC\nTO SKIP THIS ONE" % [
-		s[1], setup_step + 1, SETUP_STEPS.size()])
+	hud.show_setup(true, setup_text(setup_step))
 	state_time = 0.0
+
+
+static func setup_text(at: int) -> String:
+	return "PRESS THE BUTTON FOR\n\n%s\n\n\n(%d OF %d)\n\nESC OR WAIT 10 SEC\nTO SKIP THIS ONE" % [
+		SETUP_STEPS[at][1], at + 1, SETUP_STEPS.size()]
 
 
 func _setup_take(d: Dictionary) -> void:

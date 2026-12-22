@@ -139,7 +139,8 @@ func _ready() -> void:
 
 	picker = Picker.new()
 	picker.setup(TABLES, vp)
-	picker.settled.connect(_on_picked)
+	picker.picked.connect(_on_picked)
+	picker.ready_to_play.connect(_on_ready_to_play)
 	add_child(picker)
 	# A loading picture goes up first, so the screen is never blank while the table is built.
 	var quiet := args.has("shot") or args.has("sim") or args.has("shots") or args.has("bench") or args.has("parts")
@@ -153,11 +154,16 @@ func _ready() -> void:
 			get_viewport().get_texture().get_image().save_png(args["shot"])
 			get_tree().quit()
 			return
-		load_table(table_index)
+		await picker.prepare()
+		if quiet or args.has("direct") or (args.has("inputtest") and args["inputtest"] != "menu"):
+			load_table(table_index)         # --direct: straight to one table, for testing
+		else:
+			switching = true
+			vp.disable_3d = true
+			picker.enter(table_index)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		card.queue_free()
-		picker.read_covers()
 	else:
 		load_table(table_index)
 
@@ -206,8 +212,7 @@ func load_table(index: int) -> void:
 	game.table_change.connect(_on_table_change, CONNECT_DEFERRED)
 	game.view_change.connect(_on_view_change)
 	switching = false
-	picker.index = table_index
-	picker.done()
+	picker.built = table_index
 	_apply_compact()
 	if args.has("fps") or args.has("stats"):
 		print("table %d built in %d ms" % [table_index, Time.get_ticks_msec() - t_load])
@@ -228,27 +233,39 @@ func _save_choice() -> void:
 
 
 func _on_table_change(dirn: int) -> void:
-	if TABLES.size() < 2:
-		return
-	if switching:
-		picker.go(picker.index + dirn)
+	## A flipper on the title screen after a game: the main menu takes over from the table.
+	if switching or TABLES.size() < 2 or picker.cards.is_empty():
 		return
 	switching = true
+	vp.disable_3d = true
 	game.music.stop()
-	picker.go(table_index + dirn)
+	hud.visible = false
+	picker.enter(table_index + dirn)
 
 
-func _on_picked(index: int, start: bool) -> void:
-	## The picker has stopped on a table and its files are ready.
-	if index == picker.built and game != null:       # flipped away and back: it is still here
+func _on_picked(index: int) -> void:
+	## Start was pressed in the menu. The last table goes first, to make room for this one.
+	if index != picker.built:
+		_drop_table()
+
+
+func _on_ready_to_play(index: int) -> void:
+	if index == picker.built and game != null:       # played last, and still here
 		switching = false
-		picker.done()
-		game._enter_attract()
+		hud.visible = true
 	else:
 		load_table(index)
 		_save_choice()
-	if start:
-		game.start_game()
+		# The first few times a table is drawn are slow. The title stays up over them.
+		switching = true
+		vp.disable_3d = false
+		for i in range(6):
+			await get_tree().process_frame
+		switching = false
+	picker.leave()
+	vp.disable_3d = false
+	game._load_save()             # the buttons may have been set up again in the menu
+	game.start_game()
 
 
 func _on_view_change() -> void:
@@ -439,13 +456,10 @@ func _process(_delta: float) -> void:
 		return
 	if not (args.has("sim") or args.has("shots")):
 		picker.tick(_delta)
-	if switching:             # flipping through the title cards
+	if switching:             # in the main menu: no table is running
 		if args.has("inputtest"):
 			_input_test()
 		backbox.show_table(_delta, picker.index, picker.high)
-		vp.disable_3d = true
-		if picker.listed and picker.built >= 0:      # moving on for good: make room for the next one
-			_drop_table()
 		return
 	if game == null:          # still on the loading picture
 		return
@@ -512,9 +526,12 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo or game == null:
-		if switching and event.pressed and not event.echo and event.physical_keycode == KEY_T:
-			_on_table_change(1)
+	if not event.pressed or event.echo or game == null or switching:
+		if switching and event.pressed and not event.echo:
+			if event.physical_keycode == KEY_T and picker.state == Picker.IDLE:
+				picker.go(picker.index + 1)
+			elif event.physical_keycode == KEY_ESCAPE and picker.state == Picker.IDLE:
+				get_tree().quit()
 		return
 	if event.physical_keycode == KEY_R and game.state != Game.SETUP:
 		var order := [0, 90, 270]
@@ -879,10 +896,17 @@ func _parts(delta: float) -> void:
 var it_f := 0
 
 
+var worst := 0.0
+var worst_at := 0
+var picker_map := {}
+
+
 func _input_test() -> void:
 	## Presses the buttons on a script and prints what the game did, to check the title-screen
 	## controls, the guide and the initials screen without a cabinet.
 	it_f += 1
+	worst = maxf(worst, (Time.get_ticks_usec() - worst_at) / 1000.0)       # longest frame since the last line
+	worst_at = Time.get_ticks_usec()
 	var mode := String(args["inputtest"])
 	var plan := {}
 	if mode == "tap":
@@ -896,19 +920,32 @@ func _input_test() -> void:
 	elif mode == "over":
 		plan = {10: ["+start"], 14: ["-start"], 40: ["over"], 215: ["?"], 500: ["?", "+start"], 504: ["-start"], 510: ["+start"],
 				514: ["-start"], 520: ["+start"], 524: ["-start"], 560: ["?"]}
-	elif mode == "flip":
-		# three quick flips, then wait; Start while loading; then away and straight back
-		plan = {30: ["+flip_r"], 33: ["-flip_r", "p"], 38: ["+flip_r"], 41: ["-flip_r", "p"], 46: ["+flip_r"], 49: ["-flip_r", "p"],
-				400: ["p", "+flip_r"], 403: ["-flip_r"], 412: ["+flip_l"], 415: ["-flip_l", "p"], 460: ["p", "+flip_l"], 463: ["-flip_l"],
-				470: ["+start"], 473: ["-start", "p"], 900: ["p"]}
+	elif mode == "menu":
+		# flips; the guide; button setup and out again; start; quit; flip away; start another
+		plan = {20: ["p", "+flip_r"], 23: ["-flip_r", "p"], 26: ["+flip_r"], 29: ["-flip_r", "p"], 32: ["+flip_l"], 35: ["-flip_l", "p"],
+				60: ["+start"], 260: ["p"], 262: ["-start"], 270: ["+flip_r"], 272: ["-flip_r", "p"], 280: ["+start"], 282: ["-start", "p"],
+				290: ["setup"], 295: ["p"], 296: ["skip"], 300: ["p"],
+				310: ["+start"], 313: ["-start"], 316: ["p"], 700: ["p", "quit"], 720: ["+flip_r"], 723: ["-flip_r"], 726: ["p"],
+				730: ["+flip_l"], 733: ["-flip_l"], 736: ["p", "+start"], 739: ["-start"], 745: ["p", "quit"],
+				760: ["+flip_r"], 763: ["-flip_r"], 770: ["+start"], 773: ["-start"], 776: ["p", "+flip_r"], 779: ["-flip_r"], 790: ["p"],
+				800: ["+start"], 803: ["-start"], 1200: ["p"]}
 	for step in plan.get(it_f, []):
 		var a := String(step)
 		if a == "?":
 			print("inputtest f=%d state=%d guide=%s page=%d board=%s games=%s letters=%s" % [it_f, game.state, hud.guide.visible,
 					hud.guide.page, str(game.board), str(game.career), str(game.entry_letters)])
 		elif a == "p":
-			print("flip f=%d card=%s table=%d built=%d loading=%s state=%s kept=%d/%d card in %.0f ms, at %d ms" % [it_f, picker.card != null, picker.index, picker.built,
-					switching, str(game.state) if game else "none", picker.kept.size(), picker.total, picker.card_ms, Time.get_ticks_msec()])
+			print("menu f=%d showing=%s table=%d menu=%d built=%d game=%s frame=%.0f ms" % [it_f, picker.active, picker.index, picker.state, picker.built,
+					str(game.state) if game else "none", worst])
+			worst = 0.0
+		elif a == "setup":
+			picker.begin_setup()
+		elif a == "skip":
+			picker.save.setup_map = picker_map.duplicate()
+			picker.step = 99
+			picker._prompt()
+		elif a == "quit":
+			game.quit_game()
 		elif a == "over":
 			game.score = 777000
 			game.ball_num = 3
@@ -922,5 +959,5 @@ func _input_test() -> void:
 			Input.action_press(a.substr(1))
 		else:
 			Input.action_release(a.substr(1))
-	if it_f > (900 if mode == "flip" else 600):
+	if it_f > (1200 if mode == "menu" else 600):
 		get_tree().quit()
